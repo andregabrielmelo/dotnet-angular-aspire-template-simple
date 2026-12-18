@@ -13,7 +13,7 @@ This is the simple variant, with the features most projects use: cookie sign-in 
 
 ## Stack
 
-- **.NET 10** backend using **Clean Architecture** (Core / UseCases / Infrastructure / Web)
+- **.NET 11** backend using **Clean Architecture** (Core / UseCases / Infrastructure / Web)
 - **FastEndpoints** + the **REPR pattern** for API endpoints
 - **Mediator** for CQRS-style command/query handling
 - **EF Core** + **PostgreSQL** for persistence
