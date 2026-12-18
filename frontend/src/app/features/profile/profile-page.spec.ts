@@ -98,7 +98,7 @@ describe('ProfilePage', () => {
         () =>
           new HttpErrorResponse({
             status: 400,
-            error: { errors: { currentPassword: ['Incorrect password.'] } },
+            error: { detail: 'The current password is wrong.' },
           }),
       ),
     );
@@ -109,6 +109,6 @@ describe('ProfilePage', () => {
     fixture.detectChanges();
 
     const error = (fixture.nativeElement as HTMLElement).querySelector('#current-password-error');
-    expect(error?.textContent).toContain('Incorrect password.');
+    expect(error?.textContent).toContain('The current password is wrong.');
   });
 });

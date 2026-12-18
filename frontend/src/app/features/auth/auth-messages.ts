@@ -4,8 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 export function describeAuthError(error: HttpErrorResponse): string {
   switch (error.status) {
     case 400: {
+      // Request validation lists field errors; a use case's refusal (an email or password the
+      // API rejects) has its message in `detail`.
       const errors = (error.error?.errors ?? {}) as Record<string, string[]>;
-      return Object.values(errors)[0]?.[0] ?? 'Check the form and try again.';
+      return (
+        Object.values(errors)[0]?.[0] ??
+        (error.error?.detail as string | undefined) ??
+        'Check the form and try again.'
+      );
     }
     case 401:
       return 'Wrong email or password. After 5 wrong attempts, wait 5 minutes or reset your password.';
