@@ -1,4 +1,3 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Caching;
 using Microsoft.Extensions.Caching.Hybrid;
 
@@ -15,13 +14,13 @@ public class DeleteUserHandler(IRepository<User> repository, HybridCache cache)
     {
         var user = await repository.GetByIdAsync(request.UserId, cancellationToken);
         if (user == null)
-            return Result.NotFound();
+            return UserErrors.NotFound;
 
         await repository.DeleteAsync(user, cancellationToken);
         await cache.RemoveByTagAsync(
             [CacheTags.User(user.Id), CacheTags.UserList],
             cancellationToken
         );
-        return Result.Success();
+        return Result.Success;
     }
 }

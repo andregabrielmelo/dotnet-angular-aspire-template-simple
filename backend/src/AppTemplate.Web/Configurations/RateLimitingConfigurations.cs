@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading.RateLimiting;
-using AppTemplate.Core.Interfaces;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.Web.Settings;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -56,7 +55,7 @@ public static class RateLimitingConfigurations
 
     public static IServiceCollection AddRateLimitingConfigurations(
         this IServiceCollection services,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         services.AddRateLimiter(_ => { });
@@ -82,13 +81,11 @@ public static class RateLimitingConfigurations
                         }
                     );
 
-                    options.AddPolicy(
-                        AuthenticationPolicy,
-                        context =>
-                            FixedWindow(
-                                $"auth:{AddressPartition(context.Connection.RemoteIpAddress)}",
-                                settings.Value.AuthenticationPermitLimit
-                            )
+                    options.AddPolicy(AuthenticationPolicy, context =>
+                        FixedWindow(
+                            $"auth:{AddressPartition(context.Connection.RemoteIpAddress)}",
+                            settings.Value.AuthenticationPermitLimit
+                        )
                     );
 
                     options.OnRejected = async (rejected, cancellationToken) =>

@@ -1,11 +1,12 @@
 # dotnet-angular-aspire-template-simple
 
-![Backend Build](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/actions/workflows/backend-build.yml/badge.svg)
-![Frontend Build](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/actions/workflows/frontend-build.yml/badge.svg)
+![Backend](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/actions/workflows/backend.yml/badge.svg)
+![Frontend](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/actions/workflows/frontend.yml/badge.svg)
+![CodeQL](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/actions/workflows/codeql.yml/badge.svg)
 
 A GitHub template repository for starting new full-stack projects with:
 
-- **.NET 10** backend using **Clean Architecture** (Core / UseCases / Infrastructure / Web)
+- **.NET 11** backend using **Clean Architecture** (Core / UseCases / Infrastructure / Web)
 - **FastEndpoints** + **Mediator** for the API (REPR pattern + CQRS)
 - **EF Core** + **PostgreSQL** for persistence
 - **Angular** frontend

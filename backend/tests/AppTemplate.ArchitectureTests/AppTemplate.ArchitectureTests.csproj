@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -22,7 +22,6 @@
 
   <ItemGroup>
     <!-- The layers under test; the rules inspect their compiled assemblies. -->
-    <ProjectReference Include="..\..\src\AppTemplate.SharedKernel\AppTemplate.SharedKernel.csproj" />
     <ProjectReference Include="..\..\src\AppTemplate.Core\AppTemplate.Core.csproj" />
     <ProjectReference Include="..\..\src\AppTemplate.UseCases\AppTemplate.UseCases.csproj" />
     <ProjectReference Include="..\..\src\AppTemplate.Infrastructure\AppTemplate.Infrastructure.csproj" />

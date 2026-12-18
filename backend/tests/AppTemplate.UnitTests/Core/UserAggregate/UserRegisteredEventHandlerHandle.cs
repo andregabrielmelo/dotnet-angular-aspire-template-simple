@@ -1,14 +1,12 @@
 using AppTemplate.Core.Aggregates.UserAggregate.Events;
 using AppTemplate.Core.Aggregates.UserAggregate.Handlers;
-using AppTemplate.Core.Interfaces;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace AppTemplate.UnitTests.Core.UserAggregate;
 
 public class UserRegisteredEventHandlerHandle
 {
-    private readonly ILoggerAdapter<UserRegisteredEventHandler> _logger = Substitute.For<
-        ILoggerAdapter<UserRegisteredEventHandler>
-    >();
+    private readonly FakeLogger<UserRegisteredEventHandler> _logger = new();
 
     [Fact]
     public async Task LogsTheNewUsersIdOnly()
@@ -16,7 +14,7 @@ public class UserRegisteredEventHandlerHandle
         var registered = new UserRegisteredDomainEvent(
             UserId.From(5),
             UserName.From("Ada Lovelace"),
-            new EmailAddress("ada@example.com")
+            EmailAddress.Create("ada@example.com")
         );
 
         await new UserRegisteredEventHandler(_logger).Handle(
@@ -24,11 +22,9 @@ public class UserRegisteredEventHandlerHandle
             TestContext.Current.CancellationToken
         );
 
-        _logger
-            .Received(1)
-            .LogInformation(
-                "User {UserId} registered",
-                Arg.Is<object?[]>(args => args.SequenceEqual(new object?[] { UserId.From(5) }))
-            );
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Message.ShouldBe("User 5 registered");
+        record.Message.ShouldNotContain("ada@example.com");
+        record.Message.ShouldNotContain("Ada Lovelace");
     }
 }

@@ -4,7 +4,6 @@ using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Interfaces;
 using Ardalis.GuardClauses;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;

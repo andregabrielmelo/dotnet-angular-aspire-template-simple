@@ -1,5 +1,3 @@
-using AppTemplate.Core.Aggregates.UserAggregate;
-
 namespace AppTemplate.UseCases.Authentication.ChangePassword;
 
 /// <summary>Changes the caller's password, keeping this session signed in.</summary>

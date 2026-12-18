@@ -54,7 +54,11 @@ export class ResetPasswordPage {
           string,
           string[]
         >;
-        if (errors['code'] || errors['email']) {
+        // A wrong, expired or malformed code is a 400 with no field errors (request validation
+        // answers every password rule first, with field errors), as are field errors on the link's
+        // code or email.
+        const noFieldErrors = error.status === 400 && Object.keys(errors).length === 0;
+        if (noFieldErrors || errors['code'] || errors['email']) {
           this.status.set('invalid-link');
           return;
         }

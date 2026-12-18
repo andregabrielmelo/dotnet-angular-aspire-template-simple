@@ -1,6 +1,4 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
-
-namespace AppTemplate.UseCases.Users.Update;
+﻿namespace AppTemplate.UseCases.Users.Update;
 
 /// <summary>
 /// Updates a user's name and, like a PATCH, the parts of their phone number that are sent: a

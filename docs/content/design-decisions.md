@@ -43,7 +43,7 @@ The ASP.NET Core entry point. [FastEndpoints](https://fast-endpoints.com/) + the
 
 ## SharedKernel
 
-Small cross-cutting pieces shared by every layer above Core (base entity, aggregate and value object types, the repository interfaces, domain event dispatch and the persistence exceptions use cases react to). The Mediator pipeline behaviors (`LoggingBehavior`, `CachingBehavior`) live in `Web/Behaviors`. Kept in-repo rather than as a separate NuGet package since this template is meant to be a single, self-contained starting point - split it out if you end up sharing it across multiple solutions.
+The base entity, aggregate and value object types, the repository interfaces, domain event dispatch, `DomainException` and `Optional<T>` come from the `Redakas.SharedKernel` NuGet package, and the results from `Redakas.Results`, so every project started from the template shares one copy and gets fixes through a version bump. There is no shared kernel project: Core references the package. The Mediator pipeline behaviors (`LoggingBehavior`, `CachingBehavior`) live in `Web/Behaviors`. See [ADR 020]({{< relref "architecture-decisions/adr-020-a-small-shared-kernel-package" >}}).
 
 # When To Abstract
 

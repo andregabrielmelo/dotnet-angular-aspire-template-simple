@@ -2,7 +2,6 @@
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.Get;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Users;
 

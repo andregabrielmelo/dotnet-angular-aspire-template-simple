@@ -23,7 +23,7 @@ Local HTTPS needs a certificate the browser trusts. There are two common convent
 - **The Angular dev server serves HTTPS.**
   - The AppHost declares `WithHttpsEndpoint(env: "PORT")` and `WithHttpsDeveloperCertificate()`.
   - `WithHttpsCertificateConfiguration` passes the certificate and key files to `ng serve` as `--ssl --ssl-cert … --ssl-key …`. The callback adds npm's `--` separator itself: Aspire adds one only for its own run-script arguments, and without it npm takes the `--ssl*` flags as its own options.
-  - These APIs are experimental in Aspire 13 (`ASPIRECERTIFICATES001`).
+  - These APIs are experimental in Aspire 13 and 17 (`ASPIRECERTIFICATES001`).
 - **The proxy verifies the API's certificate.**
   - It targets `services__web__https__0`, with `secure: true`.
   - `WithDeveloperCertificateTrust(true)` makes Node trust the development certificate.

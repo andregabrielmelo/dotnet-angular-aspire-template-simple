@@ -36,9 +36,26 @@ public class AuthResendConfirmationPost(CustomWebApplicationFactory<Program> fac
                             userId = int.Parse(link["userId"], CultureInfo.InvariantCulture),
                             code = link["code"],
                         }
-                    )
+                    ),
+                    TestContext.Current.CancellationToken
                 )
         ).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task AnswersTheSameWhenTheEmailCannotBeSent()
+    {
+        var email = $"resend-{Guid.NewGuid():N}@example.com";
+        await new TestSession(factory).RegisterAsync(email);
+        factory.EmailSender.FailWith = new InvalidOperationException("SMTP down");
+        try
+        {
+            (await Resend(email)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        }
+        finally
+        {
+            factory.EmailSender.FailWith = null;
+        }
     }
 
     [Fact]

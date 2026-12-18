@@ -13,7 +13,7 @@ Short recipes for things that come up after the first feature. Each one lists th
 2. Grant it to the roles that should have it in `UseCases/Authorization/Role.cs` (`Admin` gets `[.. Permission.List]` already). Users get it at their next sign-in or security stamp check, within 30 minutes (`ApplicationClaimsPrincipalFactory` writes it as a `permissions` claim).
 3. Protect the endpoint in the way that fits:
    - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/ListEndpoint.cs`.
-   - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return `Result.Forbidden()`. See `UseCases/Users/Update/UpdateUserHandler.cs`.
+   - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return a `Forbidden` error that names the action, from the feature's `<Aggregate>Errors` (`UserErrors.CannotUpdateOthers`). See `UseCases/Users/Update/UpdateUserHandler.cs`.
 4. Add it to `frontend/src/app/core/auth/permissions.ts`, so the UI can hide what the user can't do.
 5. In functional tests, sign in with a role that has it and one that doesn't (`factory.CreateSignedInSessionAsync(Role.Admin)` and `factory.CreateSignedInSessionAsync()`), and test both. Add a case to `RolePermissionsFor` (unit tests) for the roles that get it. In text, write `Permission.X.Value`: its `ToString()` is the C# name.
 
@@ -74,10 +74,10 @@ public sealed record UserRegisteredDomainEvent(UserId UserId, UserName Name, Ema
     : DomainEventBase;
 
 // Core/Aggregates/UserAggregate/Handlers/UserRegisteredEventHandler.cs
-public class UserRegisteredEventHandler(ILoggerAdapter<UserRegisteredEventHandler> logger)
+public class UserRegisteredEventHandler(ILogger<UserRegisteredEventHandler> logger)
     : INotificationHandler<UserRegisteredDomainEvent>
 {
-    private readonly ILoggerAdapter<UserRegisteredEventHandler> _logger = logger;
+    private readonly ILogger<UserRegisteredEventHandler> _logger = logger;
 
     public ValueTask Handle(
         UserRegisteredDomainEvent notification,
@@ -90,7 +90,7 @@ public class UserRegisteredEventHandler(ILoggerAdapter<UserRegisteredEventHandle
 }
 ```
 
-`UserRegisteredEventHandlerHandle` (unit tests) covers it. **Handlers live in Core**, next to their aggregate, and use only Core ports (`ILoggerAdapter`, `IEmailSender`); `ConventionTests.DomainEventHandlers_LiveInCore` fails the build otherwise. A reaction that needs a UseCases port belongs in the use case: `RegisterUserHandler` sends the confirmation email itself, because that needs `IIdentityService` (`AuthRegisterPost` checks it arrives). To add a second reaction, add another `INotificationHandler<UserRegisteredDomainEvent>` in Core. A handler must be `public`: Mediator's source generator registers it from the Web project.
+`UserRegisteredEventHandlerHandle` (unit tests) covers it. **Handlers live in Core**, next to their aggregate, and use only Core ports (`IEmailSender`) and `ILogger<T>`; `ConventionTests.DomainEventHandlers_LiveInCore` fails the build otherwise. A reaction that needs a UseCases port belongs in the use case: `RegisterUserHandler` sends the confirmation email itself, because that needs `IIdentityService` (`AuthRegisterPost` checks it arrives). To add a second reaction, add another `INotificationHandler<UserRegisteredDomainEvent>` in Core. A handler must be `public`: Mediator's source generator registers it from the Web project.
 
 **How this works:**
 - **Registration is automatic.** Mediator's source generator finds every handler.

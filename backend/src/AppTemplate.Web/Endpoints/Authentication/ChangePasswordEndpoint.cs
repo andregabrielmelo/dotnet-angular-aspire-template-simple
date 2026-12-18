@@ -1,7 +1,7 @@
+using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authentication.ChangePassword;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Interfaces;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -54,16 +54,17 @@ public class ChangePasswordEndpoint(IMediator mediator, ICurrentUser currentUser
         CancellationToken cancellationToken
     )
     {
-        if (currentUser.Id is not { } userId)
+        if (currentUser.Id is null)
         {
-            return Result.Unauthorized().ToProblem();
+            return AuthenticationErrors.NotSignedIn.ToProblem();
         }
+        var userId = currentUser.Id.Value;
 
         var result = await mediator.Send(
             new ChangePasswordCommand(userId, request.CurrentPassword, request.NewPassword),
             cancellationToken
         );
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblem();
+        return result.ToNoContentResult();
     }
 }
 

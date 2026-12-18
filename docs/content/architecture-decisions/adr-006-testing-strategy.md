@@ -6,7 +6,7 @@ weight: 60
 # ADR 006: xUnit, NSubstitute, and functional tests against real Postgres
 
 ## Status
-Accepted. Revised three times: functional tests originally ran on EF Core's InMemory provider and now run against a real Postgres (Testcontainers); architecture tests were added to enforce the layering mechanically; and the tests now follow [ardalis/CleanArchitecture](https://github.com/ardalis/CleanArchitecture/tree/main/tests)'s conventions, with persistence tests in their own integration test project.
+Accepted. Revised three times: functional tests originally ran on EF Core's InMemory provider and now run against a real Postgres (Testcontainers); architecture tests were added to enforce the layering mechanically; and the tests now follow [ardalis/CleanArchitecture](https://github.com/ardalis/CleanArchitecture/tree/main/tests)'s conventions, with persistence tests in their own integration test project. Amended by [ADR 019]({{< relref "architecture-decisions/adr-019-microsoft-testing-platform" >}}): the tests run on Microsoft.Testing.Platform.
 
 ## Context
 The template needs a default testing setup that new projects inherit without a setup decision of their own, and that gives real confidence in the behavior a feature copies from the `User` reference slice.
@@ -23,7 +23,7 @@ Microsoft also [recommends against](https://learn.microsoft.com/en-us/ef/core/te
 Five test projects, following [ardalis/CleanArchitecture](https://github.com/ardalis/CleanArchitecture/tree/main/tests):
 
 - **Conventions:**
-  - xUnit v3 (pinned to 3.2.x with `xunit.runner.visualstudio` 3.1.x: 4.x requires Microsoft.Testing.Platform on the .NET 10 SDK), [Shouldly](https://docs.shouldly.org/) assertions and [NSubstitute](https://nsubstitute.github.io/) fakes.
+  - xUnit v3 on Microsoft.Testing.Platform ([ADR 019]({{< relref "architecture-decisions/adr-019-microsoft-testing-platform" >}})), [Shouldly](https://docs.shouldly.org/) assertions and [NSubstitute](https://nsubstitute.github.io/) fakes.
   - One class per member or behavior, named `<Type><Member>` (`UserCreate`, `LoginHandlerHandle`, `AuthRefreshTokenPost`), with methods named for the behavior.
   - `TestContext.Current.CancellationToken`, and a `GlobalUsings.cs` per project.
 - **`AppTemplate.UnitTests`** - Core (aggregates, Vogen value objects, domain event handlers) and UseCases (command and query handlers) in isolation. Handlers are tested against `IRepository<T>` substituted with NSubstitute, not a real database.
@@ -62,7 +62,7 @@ Browser tests are slow and the most fragile layer, so they cover **journeys, not
 - Integration and functional tests need Docker (or a Docker-compatible engine such as Podman, via `DOCKER_HOST`). Without it they fail fast with a message saying so.
 - Every test class that needs Postgres is marked `[Trait(TestCategories.Name, TestCategories.RequiresDocker)]`. Tests that don't (`ResultExtensionsToProblem`, `OptionsValidationAtStartup`) are not, so `dotnet test --filter "Category!=RequiresDocker"` still runs them anywhere.
 - The end-to-end tests need Chromium and its system libraries: CI's Linux job installs them (`playwright.ps1 install --with-deps chromium`) and uploads the traces of failed tests; locally, the fixture downloads Chromium on its first run.
-- CI runs the full suite only on Linux; hosted Windows and macOS runners can't run Linux containers, so they use that filter (see `backend-build.yml`).
+- CI runs the full suite only on Linux. Hosted Windows and macOS runners can't run Linux containers, so they used that filter, until those jobs were dropped (2026-12) because projects made from the template ship as Linux containers; the filter remains for machines without Docker (see `backend.yml`). Filtered runs also pass `--ignore-exit-code 8` (ADR 019).
 - Tests now catch Postgres-only behavior: unique violations, database defaults, owned types, raw SQL and concurrency (`AppTemplate.IntegrationTests`).
 - Migrations can't drift from the model (`IntegrationTests/Data/MigrationDrift`). A model change without a migration fails `HasPendingModelChanges()`. The schema the migrations build is also compared, column by column (including types, lengths and defaults), constraint by constraint and index by index, with the schema `EnsureCreated` builds straight from the model. That catches what the model snapshot can't see: a hand-edited migration, or a default EF added to fill existing rows and never dropped. The first run found exactly that on `users.external_id`.
 - Breaking a layering rule fails the build's tests, not just a review. Change a rule only together with the ADR that justifies it.

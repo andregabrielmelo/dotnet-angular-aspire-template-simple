@@ -1,4 +1,3 @@
-using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 
@@ -22,7 +21,7 @@ public static class AntiforgeryConfigurations
 
     public static IServiceCollection AddAntiforgeryConfigurations(
         this IServiceCollection services,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         services.AddAntiforgery(options =>

@@ -34,15 +34,12 @@ public static class TokenAuthentication
                 options.DefaultChallengeScheme = SessionOrBearerScheme;
                 options.DefaultForbidScheme = SessionOrBearerScheme;
             })
-            .AddPolicyScheme(
-                SessionOrBearerScheme,
-                "Session cookie or bearer token",
-                options =>
-                    options.ForwardDefaultSelector = context =>
-                        context.Request.Headers.Authorization.ToString() is var header
-                        && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-                            ? BearerScheme
-                            : IdentityConstants.ApplicationScheme
+            .AddPolicyScheme(SessionOrBearerScheme, "Session cookie or bearer token", options =>
+                options.ForwardDefaultSelector = context =>
+                    context.Request.Headers.Authorization.ToString() is var header
+                    && header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+                        ? BearerScheme
+                        : IdentityConstants.ApplicationScheme
             )
             .AddJwtBearer();
 

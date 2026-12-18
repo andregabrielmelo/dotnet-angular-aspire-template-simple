@@ -1,8 +1,6 @@
-using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Authentication.Login;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -64,10 +62,10 @@ public class LoginEndpoint(IMediator mediator)
     )
     {
         var result = await mediator.Send(
-            new LoginCommand(new EmailAddress(request.Email), request.Password),
+            new LoginCommand(request.Email, request.Password),
             cancellationToken
         );
-        return result.IsSuccess ? TypedResults.NoContent() : result.ToProblem();
+        return result.ToNoContentResult();
     }
 }
 

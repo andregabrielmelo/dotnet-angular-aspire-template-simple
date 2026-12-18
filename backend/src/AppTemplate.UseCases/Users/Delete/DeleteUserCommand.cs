@@ -1,5 +1,3 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
-
-namespace AppTemplate.UseCases.Users.Delete;
+﻿namespace AppTemplate.UseCases.Users.Delete;
 
 public record DeleteUserCommand(UserId UserId) : ICommand<Result>;
