@@ -6,7 +6,9 @@ weight: 90
 # ADR 009: Problem details for use case results
 
 ## Status
-Accepted. Revised: the simple template keeps problem details for use case results only. Request validation and the framework's own errors (401, 403, 404, 500) use ASP.NET Core's and FastEndpoints' defaults, without extra configuration, and there is no `traceId` extension.
+Accepted. Revised: the simple template keeps problem details for use case results only. Request validation and the framework's own errors (401, 403, 404, 500) use ASP.NET Core's and FastEndpoints' defaults, without extra configuration, and there is no `traceId` extension. Amended by [ADR 021]({{< relref "adr-021-results-as-union-types" >}}) and [ADR 022]({{< relref "adr-022-aggregates-throw-domain-exceptions" >}}).
+
+**Update (2026-12-18, union results):** Ardalis.Result is replaced by the `Redakas.Results` unions. Every error a use case returns, `Invalid` included, is a problem whose `detail` is the error's description, with no `errors` by field; only request validation answers with `errors`. 401, 403 and 404 from a use case carry their `detail` too. A business rule an aggregate refuses is a `DomainException`, answered with 409 by `DomainExceptionMiddleware`. The mapping below is the one this replaced ([ADR 021]({{< relref "adr-021-results-as-union-types" >}}), [ADR 022]({{< relref "adr-022-aggregates-throw-domain-exceptions" >}})).
 
 ## Context
 Error responses came from five places, and each made its own choice:
