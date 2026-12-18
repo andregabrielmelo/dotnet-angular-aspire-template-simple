@@ -13,22 +13,15 @@ public class ProjectReferenceTests
     /// <summary>Which projects each project may reference. Dependencies point inward (ADR 001).</summary>
     private static readonly Dictionary<string, string[]> AllowedReferences = new()
     {
-        ["AppTemplate.SharedKernel"] = [],
-        ["AppTemplate.Core"] = ["AppTemplate.SharedKernel"],
-        ["AppTemplate.UseCases"] = ["AppTemplate.Core", "AppTemplate.SharedKernel"],
-        ["AppTemplate.Infrastructure"] =
-        [
-            "AppTemplate.Core",
-            "AppTemplate.UseCases",
-            "AppTemplate.SharedKernel",
-        ],
+        ["AppTemplate.Core"] = [],
+        ["AppTemplate.UseCases"] = ["AppTemplate.Core"],
+        ["AppTemplate.Infrastructure"] = ["AppTemplate.Core", "AppTemplate.UseCases"],
         // The composition root wires everything together.
         ["AppTemplate.Web"] =
         [
             "AppTemplate.Core",
             "AppTemplate.UseCases",
             "AppTemplate.Infrastructure",
-            "AppTemplate.SharedKernel",
             "AppTemplate.ServiceDefaults",
         ],
         ["AppTemplate.ServiceDefaults"] = [],

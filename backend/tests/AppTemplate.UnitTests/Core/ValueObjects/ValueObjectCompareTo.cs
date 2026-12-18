@@ -1,4 +1,4 @@
-namespace AppTemplate.UnitTests.SharedKernel;
+namespace AppTemplate.UnitTests.Core.ValueObjects;
 
 public class ValueObjectCompareTo
 {

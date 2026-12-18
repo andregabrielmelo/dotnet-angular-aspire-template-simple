@@ -1,5 +1,3 @@
-using AppTemplate.UseCases.Interfaces;
-
 namespace AppTemplate.UseCases.Authentication.Logout;
 
 /// <summary>
@@ -14,6 +12,6 @@ public class LogoutHandler(IIdentityService identity) : ICommandHandler<LogoutCo
     )
     {
         await identity.SignOutAsync();
-        return Result.Success();
+        return Result.Success;
     }
 }

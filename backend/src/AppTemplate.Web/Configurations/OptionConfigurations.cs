@@ -1,5 +1,4 @@
 using System.Net;
-using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
@@ -14,7 +13,7 @@ public static class OptionConfigurations
     public static IServiceCollection AddOptionConfigurations(
         this IServiceCollection services,
         IConfiguration configuration,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         services

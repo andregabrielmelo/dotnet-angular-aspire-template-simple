@@ -1,7 +1,6 @@
 using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Authentication.ConfirmEmail;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 

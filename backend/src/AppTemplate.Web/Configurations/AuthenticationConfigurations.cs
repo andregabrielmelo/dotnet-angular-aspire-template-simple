@@ -1,4 +1,3 @@
-using AppTemplate.Core.Interfaces;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Interfaces;
 using AppTemplate.Web.Services;
@@ -15,7 +14,7 @@ public static class AuthenticationConfigurations
     /// </summary>
     public static IServiceCollection AddAuthenticationConfigurations(
         this IServiceCollection services,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         services.AddAuthorization();

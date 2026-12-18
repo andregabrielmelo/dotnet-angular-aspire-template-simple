@@ -1,4 +1,4 @@
-using AppTemplate.UseCases.Interfaces;
+using AppTemplate.Core.ValueObjects;
 
 namespace AppTemplate.UseCases.Authentication.ResetPassword;
 
@@ -9,11 +9,18 @@ public class ResetPasswordHandler(IIdentityService identity)
     public async ValueTask<Result> Handle(
         ResetPasswordCommand command,
         CancellationToken cancellationToken
-    ) =>
-        await identity.ResetPasswordAsync(
-            command.Email,
+    )
+    {
+        if (!EmailAddress.TryCreate(command.Email, out var email))
+        {
+            return AccountErrors.InvalidEmail;
+        }
+
+        return await identity.ResetPasswordAsync(
+            email,
             command.Code,
             command.NewPassword,
             cancellationToken
         );
+    }
 }

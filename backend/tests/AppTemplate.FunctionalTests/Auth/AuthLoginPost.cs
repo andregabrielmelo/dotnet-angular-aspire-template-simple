@@ -1,3 +1,6 @@
+using System.Text.Json;
+using AppTemplate.UseCases.Authentication;
+
 namespace AppTemplate.FunctionalTests.Auth;
 
 [Trait(TestCategories.Name, TestCategories.RequiresDocker)]
@@ -10,7 +13,7 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
         var session = new TestSession(factory);
 
-        var response = await session.LoginAsync(user.Email.Value, fetchAntiforgeryToken: false);
+        var response = await session.LoginAsync(user.Email.Address, fetchAntiforgeryToken: false);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var setCookie = session.LastSetCookies.Single(header =>
@@ -32,7 +35,7 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
         var session = new TestSession(factory);
 
-        await session.LoginAsync(user.Email.Value, "wrong-password");
+        await session.LoginAsync(user.Email.Address, "wrong-password");
 
         session.SessionCookie.ShouldBeNull();
     }
@@ -43,11 +46,12 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
 
         var response = await new TestSession(factory).LoginAsync(
-            user.Email.Value,
+            user.Email.Address,
             "wrong-password"
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await DetailOf(response)).ShouldBe(AccountErrors.WrongCredentials.Description);
     }
 
     [Fact]
@@ -56,7 +60,7 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
 
         var wrongPassword = await new TestSession(factory).LoginAsync(
-            user.Email.Value,
+            user.Email.Address,
             "wrong-password"
         );
         var unknownEmail = await new TestSession(factory).LoginAsync(
@@ -65,6 +69,7 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         );
 
         unknownEmail.StatusCode.ShouldBe(wrongPassword.StatusCode);
+        (await DetailOf(unknownEmail)).ShouldBe(await DetailOf(wrongPassword));
     }
 
     [Fact]
@@ -73,10 +78,10 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            await new TestSession(factory).LoginAsync(user.Email.Value, "wrong-password");
+            await new TestSession(factory).LoginAsync(user.Email.Address, "wrong-password");
         }
 
-        var response = await new TestSession(factory).LoginAsync(user.Email.Value);
+        var response = await new TestSession(factory).LoginAsync(user.Email.Address);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -88,4 +93,8 @@ public class AuthLoginPost(CustomWebApplicationFactory<Program> factory)
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    /// <summary>The problem details' <c>detail</c>, the message the client shows.</summary>
+    private static async Task<string?> DetailOf(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString();
 }

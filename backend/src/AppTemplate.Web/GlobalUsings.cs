@@ -1,6 +1,7 @@
-global using Ardalis.Result;
+global using AppTemplate.Web.Extensions;
 global using FastEndpoints;
 global using FastEndpoints.Swagger;
 global using FluentValidation;
 global using Mediator;
 global using Microsoft.AspNetCore.Http.HttpResults;
+global using Redakas.Results;

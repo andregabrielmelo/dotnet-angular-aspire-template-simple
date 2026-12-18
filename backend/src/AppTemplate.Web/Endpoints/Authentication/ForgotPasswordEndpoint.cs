@@ -1,7 +1,5 @@
-using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Authentication.ForgotPassword;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -54,7 +52,7 @@ public class ForgotPasswordEndpoint(IMediator mediator)
     )
     {
         var result = await mediator.Send(
-            new ForgotPasswordCommand(new EmailAddress(request.Email)),
+            new ForgotPasswordCommand(request.Email),
             cancellationToken
         );
         return result.ToAcceptedResult();

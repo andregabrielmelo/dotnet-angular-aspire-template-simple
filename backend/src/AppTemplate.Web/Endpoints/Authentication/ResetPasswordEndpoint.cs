@@ -1,8 +1,6 @@
-using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Authentication.ResetPassword;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -62,11 +60,7 @@ public class ResetPasswordEndpoint(IMediator mediator)
     )
     {
         var result = await mediator.Send(
-            new ResetPasswordCommand(
-                new EmailAddress(request.Email),
-                request.Code,
-                request.NewPassword
-            ),
+            new ResetPasswordCommand(request.Email, request.Code, request.NewPassword),
             cancellationToken
         );
         return result.ToNoContentResult();

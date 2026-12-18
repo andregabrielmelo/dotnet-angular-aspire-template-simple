@@ -1,4 +1,5 @@
 using AppTemplate.Core.Aggregates.UserAggregate.Specifications;
+using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.Get;
 
 namespace AppTemplate.UnitTests.UseCases.Users;
@@ -7,7 +8,7 @@ public class GetUserHandlerHandle
 {
     private readonly IRepository<User> _repository = Substitute.For<IRepository<User>>();
 
-    private Task<Result<AppTemplate.UseCases.Users.UserDto>> Get() =>
+    private Task<Result<UserDto>> Get() =>
         new GetUserHandler(_repository)
             .Handle(new GetUserQuery(UserId.From(1)), TestContext.Current.CancellationToken)
             .AsTask();
@@ -26,9 +27,9 @@ public class GetUserHandlerHandle
 
         var result = await Get();
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.Name.ShouldBe(TestUsers.Name);
-        result.Value.PhoneNumber!.ToString().ShouldBe("+44 5551234 x7");
+        var found = result.ShouldSucceed();
+        found.Name.ShouldBe(TestUsers.Name);
+        found.PhoneNumber!.ToString().ShouldBe("+44 5551234 x7");
     }
 
     [Fact]
@@ -38,8 +39,7 @@ public class GetUserHandlerHandle
 
         var result = await Get();
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.PhoneNumber.ShouldBeNull();
+        result.ShouldSucceed().PhoneNumber.ShouldBeNull();
     }
 
     [Fact]
@@ -47,6 +47,6 @@ public class GetUserHandlerHandle
     {
         RepositoryReturns(null);
 
-        (await Get()).Status.ShouldBe(ResultStatus.NotFound);
+        (await Get()).ShouldFailWith(UserErrors.NotFound);
     }
 }

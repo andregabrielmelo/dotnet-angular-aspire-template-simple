@@ -1,7 +1,6 @@
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
-using AppTemplate.Infrastructure.Logging;
 using AppTemplate.Web.Configurations;
 using AppTemplate.Web.Settings;
 using Microsoft.Extensions.Configuration;
@@ -140,9 +139,6 @@ public class OptionsValidationAtStartup
             .AddSingleton<IHostEnvironment>(
                 new HostingEnvironment { EnvironmentName = environment }
             )
-            .AddOptionConfigurations(
-                configuration,
-                new LoggerAdapter<Program>(NullLoggerFactory.Instance)
-            )
+            .AddOptionConfigurations(configuration, NullLogger<Program>.Instance)
             .BuildServiceProvider();
 }

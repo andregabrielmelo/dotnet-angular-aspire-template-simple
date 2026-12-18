@@ -1,5 +1,4 @@
 using AppTemplate.Core.Aggregates.UserAggregate;
-using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure;
 using AppTemplate.UseCases.Users.Register;
 using AppTemplate.Web.Behaviors;
@@ -10,7 +9,7 @@ public static class MediatorConfigurations
 {
     public static IServiceCollection AddMediatorSourceGenerator(
         this IServiceCollection services,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         logger.LogInformation("Registering Mediator SourceGen and Behaviors");
