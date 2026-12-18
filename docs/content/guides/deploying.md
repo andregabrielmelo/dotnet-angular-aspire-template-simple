@@ -41,7 +41,7 @@ The SPA and the API share **one origin**. The session cookie is `SameSite=Strict
 - **TLS** ends at the proxy. Redirect HTTP to HTTPS there, and send `Strict-Transport-Security`.
 - **Forwarded headers:** the proxy sets `X-Forwarded-For` and `X-Forwarded-Proto`. The API honors them only from the addresses in `ForwardedHeaders__KnownProxies__0`, `__1`, ... (the proxy's IPs as the API sees them). Without that, every client shares one rate-limit partition, and the API thinks requests arrived over HTTP.
 - **Security headers** for both the SPA and `/api`: the CSP from `angular.json` (`frontend/angular.json`, the dev server's `headers`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors`. The API sends none of its own.
-- **Block `/_test_url_cache_`** at the proxy (FastEndpoints 8.3 maps it anonymously; [ADR 012]({{< relref "architecture-decisions/adr-012-jwt-authentication-fastendpoints" >}})).
+- **Never set `FastEndpoints:ExposeTestUrlCache`.** It maps `/_test_url_cache_`, which lists every route to anyone; the template leaves it off ([ADR 012]({{< relref "architecture-decisions/adr-012-jwt-authentication-fastendpoints" >}})).
 
 ## 3. Settings and secrets
 
@@ -98,5 +98,5 @@ The probes (`/alive`, `/health`) are mapped only in Development. To use them for
 - [ ] The SPA and `/api` are served from one origin over HTTPS, with the security headers.
 - [ ] `ForwardedHeaders__KnownProxies__*` lists the proxy.
 - [ ] Migrations ran before the API started.
-- [ ] `/_test_url_cache_` is blocked.
+- [ ] `FastEndpoints__ExposeTestUrlCache` is not set.
 - [ ] Postgres backups run, and a restore has been tested.
