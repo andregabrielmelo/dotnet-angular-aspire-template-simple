@@ -28,8 +28,11 @@ var cache = builder
 // outside Development the deployment's values (AddParameter). Everything else, development defaults
 // included (the sender address, loopback as a known proxy), is the API's own configuration, in
 // AppTemplate.Web/appsettings.Development.json.
+//
+// AddDotnetProject adds the API by path (its only launch profile is "https"), so the AppHost
+// references no project.
 var api = builder
-    .AddProject<Projects.AppTemplate_Web>("web", launchProfileName: "https")
+    .AddDotnetProject("web", "../AppTemplate.Web/AppTemplate.Web.csproj")
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)
     .WithReference(applicationDatabase)
     .WaitFor(applicationDatabase)

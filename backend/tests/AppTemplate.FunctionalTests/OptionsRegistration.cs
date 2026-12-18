@@ -46,7 +46,7 @@ public class OptionsRegistration(CustomWebApplicationFactory<Program> factory)
 /// <summary>
 /// A missing or invalid required setting stops startup, naming the setting. No Docker, and no
 /// host: the Web host's real registration (<c>AddOptionConfigurations</c>) is checked by the
-/// <see cref="IStartupValidator"/> that <c>Host.StartAsync</c> runs, which validates only options
+/// <see cref="IAsyncStartupValidator"/> that <c>Host.StartAsync</c> runs, which validates only options
 /// registered with <c>ValidateOnStart</c>. Starting a whole host per case raced with its disposal
 /// on slow runners, surfacing an ObjectDisposedException instead of the validation error.
 /// </summary>
@@ -65,7 +65,7 @@ public class OptionsValidationAtStartup
     [InlineData("Authentication:Jwt:SigningKey", "", "Authentication:Jwt:SigningKey")]
     [InlineData("Authentication:Jwt:SigningKey", "too-short", "Authentication:Jwt:SigningKey")]
     [InlineData("Authentication:Jwt:TokenLifetimeMinutes", "0", "TokenLifetimeMinutes")]
-    public void FailsGivenAnInvalidSetting(string key, string value, string named)
+    public async Task FailsGivenAnInvalidSetting(string key, string value, string named)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -82,15 +82,15 @@ public class OptionsValidationAtStartup
             .Build();
         using var provider = Register(configuration, Environments.Production);
 
-        var exception = Should.Throw<OptionsValidationException>(() =>
-            provider.GetRequiredService<IStartupValidator>().Validate()
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
         );
 
         exception.Message.ShouldContain(named);
     }
 
     [Fact]
-    public void PassesGivenValidSettings()
+    public async Task PassesGivenValidSettings()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -105,11 +105,11 @@ public class OptionsValidationAtStartup
             .Build();
         using var provider = Register(configuration, Environments.Production);
 
-        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
     }
 
     [Fact]
-    public void MakesUpASigningKeyInDevelopmentWhenNoneIsSet()
+    public async Task MakesUpASigningKeyInDevelopmentWhenNoneIsSet()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -122,11 +122,17 @@ public class OptionsValidationAtStartup
             .Build();
         using var provider = Register(configuration, Environments.Development);
 
-        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
         provider
             .GetRequiredService<IOptions<JwtSettings>>()
             .Value.SigningKey.Length.ShouldBeGreaterThanOrEqualTo(JwtSettings.MinimumKeyBytes);
     }
+
+    /// <summary>Validates the options the way <c>Host.StartAsync</c> does.</summary>
+    private static Task ValidateAsync(ServiceProvider provider) =>
+        provider
+            .GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
 
     /// <summary>The Web host's option registrations, in <paramref name="environment"/>.</summary>
     private static ServiceProvider Register(IConfiguration configuration, string environment) =>
