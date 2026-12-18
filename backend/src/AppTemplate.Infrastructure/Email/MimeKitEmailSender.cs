@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Core.Interfaces;
+using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
@@ -35,7 +36,7 @@ public sealed class MimeKitEmailSender(
             SecureSocketOptions.Auto,
             cancellationToken
         );
-        await client.SendAsync(message, cancellationToken);
+        await client.SendAsync(new SendRequest(message), cancellationToken);
         await client.DisconnectAsync(quit: true, cancellationToken);
 
         // Addresses are personal data - log the subject, not who it went to or came from.
