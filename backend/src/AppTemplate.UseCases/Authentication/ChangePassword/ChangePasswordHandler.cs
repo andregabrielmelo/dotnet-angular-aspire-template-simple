@@ -1,5 +1,3 @@
-using AppTemplate.UseCases.Interfaces;
-
 namespace AppTemplate.UseCases.Authentication.ChangePassword;
 
 /// <summary>
@@ -26,6 +24,6 @@ public class ChangePasswordHandler(IIdentityService identity)
         }
 
         await identity.RefreshSignInAsync(command.UserId, cancellationToken);
-        return Result.Success();
+        return Result.Success;
     }
 }

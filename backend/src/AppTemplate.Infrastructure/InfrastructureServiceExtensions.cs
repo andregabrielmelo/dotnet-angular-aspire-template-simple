@@ -1,9 +1,13 @@
 using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Data;
+using AppTemplate.Infrastructure.Data.Interceptors;
 using AppTemplate.Infrastructure.Data.Queries;
+using AppTemplate.Infrastructure.Email;
+using AppTemplate.Infrastructure.Email.Templates;
+using AppTemplate.Infrastructure.Email.Templates.EmailConfirmation;
+using AppTemplate.Infrastructure.Email.Templates.PasswordReset;
 using AppTemplate.Infrastructure.Identity;
-using AppTemplate.Infrastructure.Logging;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Interfaces;
 using AppTemplate.UseCases.Users.List;
@@ -11,12 +15,12 @@ using Ardalis.GuardClauses;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -28,13 +32,12 @@ public static class InfrastructureServiceExtensions
 
     /// <summary>
     /// Registers the Infrastructure services. <paramref name="logger"/> is the caller's startup
-    /// logger (Web's <c>ILoggerAdapter&lt;Program&gt;</c>): generic in its category, because
-    /// Infrastructure can't name Web's types.
+    /// logger, written before the host exists.
     /// </summary>
-    public static IServiceCollection AddInfrastructureServices<TCategory>(
+    public static IServiceCollection AddInfrastructureServices(
         this IHostApplicationBuilder builder,
         IConfigurationManager config,
-        ILoggerAdapter<TCategory> logger
+        ILogger logger
     )
     {
         // Set by the AppHost (WithReference) in development, and by the environment elsewhere.
@@ -42,10 +45,8 @@ public static class InfrastructureServiceExtensions
             config.GetConnectionString("apptemplate"),
             "ConnectionStrings:apptemplate"
         );
-        // Every layer logs through ILoggerAdapter<T> (Core), which this adapter forwards to
-        // Microsoft.Extensions.Logging's providers.
-        builder.Services.AddSingleton(typeof(ILoggerAdapter<>), typeof(LoggerAdapter<>));
-
+        // Before saving: timestamps. After: domain events.
+        builder.Services.AddScoped<ISaveChangesInterceptor, TimestampInterceptor>();
         builder.Services.AddScoped<ISaveChangesInterceptor, EventDispatchInterceptor>();
         builder.Services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 
@@ -55,7 +56,7 @@ public static class InfrastructureServiceExtensions
                 // Use PostgreSQL as the database provider
                 options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
 
-                // Post-commit domain event dispatch.
+                // The save interceptors: timestamps, then post-commit domain event dispatch.
                 options.AddInterceptors(provider.GetServices<ISaveChangesInterceptor>());
 
                 options.ConfigureWarnings(warnings =>
@@ -149,6 +150,10 @@ public static class InfrastructureServiceExtensions
             options.Cookie.SameSite = SameSiteMode.Strict;
             // Every request is HTTPS, development included (ADR 016).
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            // The whole site, not the forwarded PathBase (/api behind a proxy), which would be the
+            // default: a session cookie set before the API trusted the prefix has path /, and a
+            // second one at /api would shadow it, so signing out would leave the first behind.
+            options.Cookie.Path = "/";
             // An API answers 401 and 403; it doesn't redirect to a login page.
             options.Events.OnRedirectToLogin = context =>
             {
@@ -165,9 +170,15 @@ public static class InfrastructureServiceExtensions
         // Bearer tokens for non-browser clients, next to the cookie (ADR 018).
         builder.Services.AddTokenAuthentication();
 
+        // Email (ADR 029): the SMTP sender, the Liquid renderer, and one template per email.
         builder
-            .Services.AddScoped<IEmailSender<ApplicationUser>, AccountEmailSender>()
-            .AddTransient<IIdentityService, IdentityService>()
+            .Services.AddSingleton<LiquidEmailRenderer>()
+            .AddScoped<IEmailSender, MimeKitEmailSender>()
+            .AddSingleton<IEmailTemplate<EmailConfirmationEmail>, EmailConfirmationEmailTemplate>()
+            .AddSingleton<IEmailTemplate<PasswordResetEmail>, PasswordResetEmailTemplate>();
+
+        builder
+            .Services.AddTransient<IIdentityService, IdentityService>()
             .AddTransient<ITokenClaimsService, IdentityTokenClaimService>();
 
         logger.LogInformation("{Project} services registered", "Infrastructure");

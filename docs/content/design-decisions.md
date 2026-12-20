@@ -39,11 +39,11 @@ EF Core + Npgsql implementation of the repositories and query services, plus any
 
 ## Web
 
-The ASP.NET Core entry point. [FastEndpoints](https://fast-endpoints.com/) + the REPR pattern for one-file-per-endpoint API design, [Scalar](https://github.com/scalar/scalar) for interactive API docs, [Serilog](https://serilog.net/) for console logging (`LoggerConfigs`), next to OpenTelemetry's export to the Aspire dashboard, and ASP.NET Core Identity's cookie for sessions.
+The ASP.NET Core entry point. [FastEndpoints](https://fast-endpoints.com/) + the REPR pattern for a-folder-per-endpoint API design, [Scalar](https://github.com/scalar/scalar) for interactive API docs (public, ADR 028), [Serilog](https://serilog.net/) for console logging (`LoggerConfigs`), next to OpenTelemetry's export to the Aspire dashboard, and ASP.NET Core Identity's cookie for sessions.
 
 ## SharedKernel
 
-Small cross-cutting pieces shared by every layer above Core (base entity, aggregate and value object types, the repository interfaces, domain event dispatch and the persistence exceptions use cases react to). The Mediator pipeline behaviors (`LoggingBehavior`, `CachingBehavior`) live in `Web/Behaviors`. Kept in-repo rather than as a separate NuGet package since this template is meant to be a single, self-contained starting point - split it out if you end up sharing it across multiple solutions.
+The base entity, aggregate and value object types, the repository interfaces, domain event dispatch, `DomainException` and `Optional<T>` come from the `Redakas.SharedKernel` NuGet package, and the results from `Redakas.Results`, so every project started from the template shares one copy and gets fixes through a version bump. There is no shared kernel project: Core references the package. The Mediator pipeline behaviors (`LoggingBehavior`, `CachingBehavior`) live in `Web/Behaviors`. See [ADR 020]({{< relref "architecture-decisions/adr-020-a-small-shared-kernel-package" >}}).
 
 # When To Abstract
 

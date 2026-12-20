@@ -1,4 +1,5 @@
 ﻿using AppTemplate.Core.Aggregates.UserAggregate.Events;
+using AppTemplate.Core.Interfaces;
 using Ardalis.GuardClauses;
 
 namespace AppTemplate.Core.Aggregates.UserAggregate;
@@ -6,9 +7,10 @@ namespace AppTemplate.Core.Aggregates.UserAggregate;
 /// <summary>
 /// A person's profile: what the application knows about them. Their account (email, password,
 /// roles, lockout) is ASP.NET Core Identity's, kept in Infrastructure and linked to this profile
-/// by its id, so the domain never sees credentials (ADR 013).
+/// by its id, so the domain never sees credentials (ADR 013). Its timestamps are kept by
+/// Infrastructure (<see cref="IHasTimestamps"/>).
 /// </summary>
-public class User(UserName name) : EntityBase<User, UserId>, IAggregateRoot
+public class User(UserName name) : EntityBase<User, UserId>, IAggregateRoot, IHasTimestamps
 {
     public UserName Name { get; private set; } = name;
 
@@ -16,22 +18,20 @@ public class User(UserName name) : EntityBase<User, UserId>, IAggregateRoot
 
     public DateTimeOffset CreatedAtUtc { get; private set; }
 
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
+
     public static User Create(UserName name) => new(name);
 
-    public User UpdateName(UserName newName)
+    public void UpdateName(UserName newName)
     {
         if (Name == newName)
         {
-            return this;
+            return;
         }
         Name = newName;
         this.RegisterDomainEvent(new UserNameUpdatedEvent(Id, newName));
-        return this;
     }
 
-    public User UpdatePhoneNumber(PhoneNumber newPhoneNumber)
-    {
+    public void UpdatePhoneNumber(PhoneNumber newPhoneNumber) =>
         PhoneNumber = Guard.Against.Null(newPhoneNumber);
-        return this;
-    }
 }

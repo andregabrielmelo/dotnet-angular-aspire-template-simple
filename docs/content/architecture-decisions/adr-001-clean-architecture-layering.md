@@ -6,7 +6,9 @@ weight: 10
 # ADR 001: Clean Architecture layering (Core / UseCases / Infrastructure / Web)
 
 ## Status
-Accepted
+Accepted. Amended by [ADR 020]({{< relref "adr-020-a-small-shared-kernel-package" >}}).
+
+**Update (2026-12-18, shared kernel package):** there is no `SharedKernel` project any more. Its base types come from the `Redakas.SharedKernel` NuGet package, which Core references, so the layers are Core, UseCases, Infrastructure and Web ([ADR 020]({{< relref "adr-020-a-small-shared-kernel-package" >}})).
 
 ## Context
 A new full-stack project needs a backend structure that keeps the domain model free of framework and persistence concerns, so business logic can be tested and evolved without dragging EF Core or ASP.NET Core along with it. A single-project structure is faster to start with but makes that separation a matter of discipline rather than something the compiler enforces.
@@ -19,7 +21,7 @@ Use a four-project Clean Architecture layout, based on [Ardalis' Clean Architect
 - **Infrastructure** - EF Core, email, and other outward-facing implementations: of the ports in Core, and of the query services in UseCases.
 - **Web** - FastEndpoints HTTP API, the composition root.
 
-A shared `SharedKernel` folder holds base types (`EntityBase`, domain event dispatch) used across layers.
+The base types (`EntityBase`, domain event dispatch) used across layers originally lived in a `SharedKernel` project; they now come from a package ([ADR 020]({{< relref "adr-020-a-small-shared-kernel-package" >}})).
 
 ## Consequences
 - Project references enforce the dependency rule at compile time - Core cannot accidentally take a dependency on EF Core.

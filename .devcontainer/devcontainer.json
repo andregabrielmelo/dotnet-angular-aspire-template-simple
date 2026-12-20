@@ -4,11 +4,12 @@
 // Format: https://containers.dev/implementors/json_reference/
 {
   "name": "AppTemplate",
-  // .NET 10 SDK on Ubuntu; global.json pins the feature band (10.0.114 or later).
-  "image": "mcr.microsoft.com/devcontainers/dotnet:2-10.0-noble",
+  // .NET 11 SDK on Ubuntu; global.json pins the feature band (11.0.101 or later). There is no
+  // noble tag for .NET 11, so it uses Ubuntu resolute.
+  "image": "mcr.microsoft.com/devcontainers/dotnet:2-11.0-resolute",
   "features": {
-    // The Node version CI uses (frontend-build.yml).
-    "ghcr.io/devcontainers/features/node:1": { "version": "22" },
+    // The Node version CI uses (frontend.yml).
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
     // Aspire starts Postgres, Redis and Mailpit as containers; the tests use Testcontainers.
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     // playwright.ps1, for the browser tests' Chromium (backend/tests/AppTemplate.AspireTests).

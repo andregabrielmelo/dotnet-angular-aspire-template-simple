@@ -1,9 +1,10 @@
+using AppTemplate.Infrastructure;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
-using AppTemplate.Infrastructure.Logging;
 using AppTemplate.Web.Configurations;
 using AppTemplate.Web.Settings;
+using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
@@ -23,7 +24,7 @@ public class OptionsRegistration(CustomWebApplicationFactory<Program> factory)
     public static TheoryData<Type> WebOptions() =>
         [
             typeof(MailserverConfiguration),
-            typeof(AccountLinkSettings),
+            typeof(WebAppSettings),
             typeof(RateLimitSettings),
             typeof(ForwardedHeadersSettings),
             typeof(CachingSettings),
@@ -46,7 +47,7 @@ public class OptionsRegistration(CustomWebApplicationFactory<Program> factory)
 /// <summary>
 /// A missing or invalid required setting stops startup, naming the setting. No Docker, and no
 /// host: the Web host's real registration (<c>AddOptionConfigurations</c>) is checked by the
-/// <see cref="IStartupValidator"/> that <c>Host.StartAsync</c> runs, which validates only options
+/// <see cref="IAsyncStartupValidator"/> that <c>Host.StartAsync</c> runs, which validates only options
 /// registered with <c>ValidateOnStart</c>. Starting a whole host per case raced with its disposal
 /// on slow runners, surfacing an ObjectDisposedException instead of the validation error.
 /// </summary>
@@ -54,10 +55,13 @@ public class OptionsValidationAtStartup
 {
     [Theory]
     [InlineData("Mailserver:FromAddress", "", "FromAddress")]
-    [InlineData("AccountLinks:ClientUrl", "", "AccountLinks:ClientUrl")]
-    [InlineData("AccountLinks:ClientUrl", "/relative", "AccountLinks:ClientUrl")]
+    [InlineData("Mailserver:Username", "resend", "Mailserver:Password")]
+    [InlineData("Mailserver:Password", "re_test", "Mailserver:Username")]
+    [InlineData("WebApp:Url", "", "WebApp:Url")]
+    [InlineData("WebApp:Url", "/relative", "WebApp:Url")]
     [InlineData("RateLimiting:AuthenticationPermitLimit", "0", "RateLimiting")]
     [InlineData("ForwardedHeaders:KnownProxies:0", "not-an-address", "KnownProxies")]
+    [InlineData("ForwardedHeaders:KnownNetworks:0", "10.0.0.4", "KnownNetworks")]
     [InlineData("Caching:LocalExpiration", "00:00:00", "Caching")]
     [InlineData("Caching:LocalExpiration", "00:20:00", "Caching")]
     [InlineData("Caching:Profiles:Short:LocalExpiration", "00:00:00", "Caching:Profiles")]
@@ -65,7 +69,7 @@ public class OptionsValidationAtStartup
     [InlineData("Authentication:Jwt:SigningKey", "", "Authentication:Jwt:SigningKey")]
     [InlineData("Authentication:Jwt:SigningKey", "too-short", "Authentication:Jwt:SigningKey")]
     [InlineData("Authentication:Jwt:TokenLifetimeMinutes", "0", "TokenLifetimeMinutes")]
-    public void FailsGivenAnInvalidSetting(string key, string value, string named)
+    public async Task FailsGivenAnInvalidSetting(string key, string value, string named)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
@@ -73,7 +77,7 @@ public class OptionsValidationAtStartup
                 {
                     // Valid values for the required settings, so only the one under test fails.
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                     ["Authentication:Jwt:SigningKey"] =
                         CustomWebApplicationFactory<Program>.JwtSigningKey,
                     [key] = value,
@@ -82,22 +86,69 @@ public class OptionsValidationAtStartup
             .Build();
         using var provider = Register(configuration, Environments.Production);
 
-        var exception = Should.Throw<OptionsValidationException>(() =>
-            provider.GetRequiredService<IStartupValidator>().Validate()
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
         );
 
         exception.Message.ShouldContain(named);
     }
 
+    [Theory]
+    [InlineData(SecureSocketOptions.Auto)]
+    [InlineData(SecureSocketOptions.None)]
+    [InlineData(SecureSocketOptions.StartTlsWhenAvailable)]
+    public async Task FailsGivenALoginWithoutRequiredTls(SecureSocketOptions security)
+    {
+        // These fall back to plain text when the server (or anyone in between) offers no TLS.
+        using var provider = Register(
+            WithMailserver(security, login: true),
+            Environments.Production
+        );
+
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
+        );
+
+        exception.Message.ShouldContain("Mailserver:Security");
+    }
+
+    [Theory]
+    [InlineData(SecureSocketOptions.SslOnConnect)]
+    [InlineData(SecureSocketOptions.StartTls)]
+    public async Task PassesGivenALoginOverRequiredTls(SecureSocketOptions security)
+    {
+        using var provider = Register(
+            WithMailserver(security, login: true),
+            Environments.Production
+        );
+
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(SecureSocketOptions.Auto)]
+    [InlineData(SecureSocketOptions.None)]
+    [InlineData(SecureSocketOptions.StartTlsWhenAvailable)]
+    public async Task PassesGivenNoLoginOverAnySecurity(SecureSocketOptions security)
+    {
+        // Without a login no password travels, so any mode starts (Mailpit in Development).
+        using var provider = Register(
+            WithMailserver(security, login: false),
+            Environments.Production
+        );
+
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
+    }
+
     [Fact]
-    public void PassesGivenValidSettings()
+    public async Task PassesGivenValidSettings()
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                     ["Authentication:Jwt:SigningKey"] =
                         CustomWebApplicationFactory<Program>.JwtSigningKey,
                 }
@@ -105,28 +156,54 @@ public class OptionsValidationAtStartup
             .Build();
         using var provider = Register(configuration, Environments.Production);
 
-        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
     }
 
     [Fact]
-    public void MakesUpASigningKeyInDevelopmentWhenNoneIsSet()
+    public async Task RequiresASigningKeyInDevelopmentToo()
     {
+        // The AppHost generates one per run; nothing in the API makes one up.
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                 }
             )
             .Build();
         using var provider = Register(configuration, Environments.Development);
 
-        Should.NotThrow(() => provider.GetRequiredService<IStartupValidator>().Validate());
-        provider
-            .GetRequiredService<IOptions<JwtSettings>>()
-            .Value.SigningKey.Length.ShouldBeGreaterThanOrEqualTo(JwtSettings.MinimumKeyBytes);
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
+        );
+
+        exception.Message.ShouldContain("Authentication:Jwt:SigningKey");
     }
+
+    /// <summary>Valid required settings, with SMTP secured by <paramref name="security"/>.</summary>
+    private static IConfiguration WithMailserver(SecureSocketOptions security, bool login)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Mailserver:FromAddress"] = "noreply@app.test",
+            ["Mailserver:Security"] = security.ToString(),
+            ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
+            ["Authentication:Jwt:SigningKey"] = CustomWebApplicationFactory<Program>.JwtSigningKey,
+        };
+        if (login)
+        {
+            settings["Mailserver:Username"] = "resend";
+            settings["Mailserver:Password"] = "re_test";
+        }
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+    }
+
+    /// <summary>Validates the options the way <c>Host.StartAsync</c> does.</summary>
+    private static Task ValidateAsync(ServiceProvider provider) =>
+        provider
+            .GetRequiredService<IAsyncStartupValidator>()
+            .ValidateAsync(TestContext.Current.CancellationToken);
 
     /// <summary>The Web host's option registrations, in <paramref name="environment"/>.</summary>
     private static ServiceProvider Register(IConfiguration configuration, string environment) =>
@@ -134,9 +211,6 @@ public class OptionsValidationAtStartup
             .AddSingleton<IHostEnvironment>(
                 new HostingEnvironment { EnvironmentName = environment }
             )
-            .AddOptionConfigurations(
-                configuration,
-                new LoggerAdapter<Program>(NullLoggerFactory.Instance)
-            )
+            .AddOptionConfigurations(configuration, NullLogger<Program>.Instance)
             .BuildServiceProvider();
 }

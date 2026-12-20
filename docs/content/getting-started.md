@@ -21,8 +21,8 @@ This is a plain find-and-replace across the repo (not a `dotnet new` template en
 
 ## 3. Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download), 10.0.114 or a later 10.0 feature band (`global.json` pins it)
-- [Node.js](https://nodejs.org/) 22.22.3 or a later 22.x, or 24.15.0 or a later 24.x, and npm: Angular 22's minimum (its `engines`). CI and the dev container use Node 22
+- [.NET 11 SDK](https://dotnet.microsoft.com/download), 11.0.101 or a later 11.0 feature band (`global.json` pins it)
+- [Node.js](https://nodejs.org/) 24 and npm: `package-lock.json` is npm 12's (`package.json`'s `packageManager`), which Node 22's npm 10 rejects, so `package.json` requires Node 24 (`engines`). CI and the dev container use Node 24
 - [Docker](https://www.docker.com/) or Podman (Aspire runs Postgres and Mailpit in containers)
 - A trusted ASP.NET Core development certificate: every request is HTTPS, development included ([ADR 016]({{< relref "architecture-decisions/adr-016-https-in-development" >}})). Run once, then restart the browser:
 
@@ -33,11 +33,11 @@ This is a plain find-and-replace across the repo (not a `dotnet new` template en
   - **In WSL,** the command also trusts the certificate in Windows, so Edge and Firefox there accept it.
   - **For `curl` in WSL or Linux,** add `export SSL_CERT_DIR=$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs` to your profile.
   - **`aspire certs trust`** does the same with the Aspire CLI.
-- The [Aspire CLI/workload](https://learn.microsoft.com/dotnet/aspire/fundamentals/setup-tooling), or just run the AppHost project from your IDE
+- Nothing for Aspire: the AppHost's build takes the dashboard from the Aspire CLI, an `aspire` on the PATH or else `dnx aspire.cli`, which comes with the .NET SDK. `dotnet tool restore` in `backend/` adds the pinned CLI for the `dotnet aspire` commands
 
 ### Or: the dev container
 
-Instead of installing those, open the repository in the dev container (`.devcontainer/`): in VS Code, **Reopen in Container** (Dev Containers extension), or create a GitHub Codespace. It has the .NET 10 SDK, Node 22 (as CI uses), a Docker engine for Aspire's containers and the tests, PowerShell for Playwright, and the C#, CSharpier, Angular, ESLint and Prettier extensions. On creation, `post-create.sh`:
+Instead of installing those, open the repository in the dev container (`.devcontainer/`): in VS Code, **Reopen in Container** (Dev Containers extension), or create a GitHub Codespace. It has the .NET 11 SDK, Node 24 (as CI uses), a Docker engine for Aspire's containers and the tests, PowerShell for Playwright, and the C#, CSharpier, Angular, ESLint and Prettier extensions. On creation, `post-create.sh`:
 
 - creates and trusts a development certificate inside the container, and sets `SSL_CERT_DIR` so Node and .NET trust it
 - restores the .NET tools and packages, and runs `npm ci`
@@ -52,7 +52,7 @@ Then run the AppHost as in step 4; VS Code forwards the dashboard (port 17243) a
 
 A new container creates a new certificate, so do this again after rebuilding it. Remove the old one when you do.
 
-The browser tests (`AppTemplate.AspireTests`) also need Chromium's system libraries: run `pwsh backend/tests/AppTemplate.AspireTests/bin/Debug/net10.0/playwright.ps1 install --with-deps chromium` once, after the first build.
+The browser tests (`AppTemplate.AspireTests`) also need Chromium's system libraries: run `pwsh backend/tests/AppTemplate.AspireTests/bin/Debug/net11.0/playwright.ps1 install --with-deps chromium` once, after the first build.
 
 ## 4. Run it
 

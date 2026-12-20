@@ -1,5 +1,6 @@
 using AppTemplate.UseCases.Caching;
 using AppTemplate.UseCases.Constants;
+using AppTemplate.UseCases.Sorting;
 using AppTemplate.UseCases.Users.Get;
 using AppTemplate.UseCases.Users.GetCurrent;
 using AppTemplate.UseCases.Users.List;
@@ -13,7 +14,7 @@ public class QueryCacheKeys
     public void NamesAUserByQueryAndId()
     {
         new GetUserQuery(UserId.From(5)).CacheKey.ShouldBe("GetUserQuery-5");
-        new GetCurrentUserQuery(UserId.From(5)).CacheKey.ShouldBe("GetCurrentUserQuery-5");
+        new GetCurrentUserQuery(UserId.From(5)).CacheKey.ShouldBe("GetCurrentUserQuery-v2-5");
     }
 
     [Fact]
@@ -24,19 +25,30 @@ public class QueryCacheKeys
     }
 
     [Fact]
-    public void NamesAListPageByQueryPageAndSize()
+    public void NamesAListPageByQueryPageSizeSortAndSearch()
     {
-        var query = new ListUsersQuery(2, 50);
+        var query = new ListUsersQuery(
+            2,
+            50,
+            new SortOrder<UserSortField>(UserSortField.Name, Descending: true),
+            " ada "
+        );
 
-        query.CacheKey.ShouldBe("ListUsersQuery-2-50");
+        query.CacheKey.ShouldBe("ListUsersQuery-2-50--name-ada");
         query.CacheTags.ShouldBe([CacheTags.UserList]);
     }
 
     [Fact]
-    public void GivesAnOmittedPageAndSizeTheSameKeyAsTheirDefaults()
+    public void GivesOmittedParametersTheSameKeyAsTheirDefaults()
     {
         new ListUsersQuery(null, null).CacheKey.ShouldBe(
-            new ListUsersQuery(1, PaginationConstants.DefaultPageSize).CacheKey
+            new ListUsersQuery(
+                1,
+                PaginationConstants.DefaultPageSize,
+                new SortOrder<UserSortField>(UserSortField.Id),
+                string.Empty
+            ).CacheKey
         );
+        new ListUsersQuery(null, null).CacheKey.ShouldBe("ListUsersQuery-1-10-id-");
     }
 }

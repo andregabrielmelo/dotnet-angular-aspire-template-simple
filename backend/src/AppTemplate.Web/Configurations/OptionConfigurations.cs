@@ -1,10 +1,11 @@
 using System.Net;
-using AppTemplate.Core.Interfaces;
+using AppTemplate.Infrastructure;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
 using AppTemplate.UseCases.Caching;
 using AppTemplate.Web.Settings;
+using MailKit.Security;
 using Microsoft.Extensions.Options;
 
 namespace AppTemplate.Web.Configurations;
@@ -14,7 +15,7 @@ public static class OptionConfigurations
     public static IServiceCollection AddOptionConfigurations(
         this IServiceCollection services,
         IConfiguration configuration,
-        ILoggerAdapter<Program> logger
+        ILogger<Program> logger
     )
     {
         services
@@ -27,22 +28,35 @@ public static class OptionConfigurations
                     && System.Net.Mail.MailAddress.TryCreate(mail.FromAddress, out _),
                 "Mailserver needs a Hostname, a Port between 1 and 65535, and a FromAddress."
             )
+            .Validate(
+                mail =>
+                    string.IsNullOrWhiteSpace(mail.Username)
+                    == string.IsNullOrWhiteSpace(mail.Password),
+                "Mailserver:Username and Mailserver:Password are set together, or not at all."
+            )
+            // A password only ever travels over TLS: with a login, Security must make MailKit
+            // require it (SslOnConnect on 465, StartTls elsewhere), so a server, or anyone in
+            // between, that offers no TLS fails the send before the password goes out. Auto and
+            // StartTlsWhenAvailable fall back to plain text when STARTTLS isn't offered.
+            .Validate(
+                mail =>
+                    string.IsNullOrEmpty(mail.Username)
+                    || string.IsNullOrEmpty(mail.Password)
+                    || mail.Security
+                        is SecureSocketOptions.SslOnConnect
+                            or SecureSocketOptions.StartTls,
+                "Mailserver:Security is SslOnConnect or StartTls when Mailserver:Username and Mailserver:Password are set, so the password only travels over TLS."
+            )
             .ValidateOnStart();
 
         services
-            .AddOptions<AccountLinkSettings>()
-            .Bind(configuration.GetSection(AccountLinkSettings.SectionName))
+            .AddOptions<WebAppSettings>()
+            .Bind(configuration.GetSection(WebAppSettings.SectionName))
             .Validate(
-                links =>
-                    Uri.TryCreate(links.ClientUrl, UriKind.Absolute, out var url)
+                webApp =>
+                    Uri.TryCreate(webApp.Url, UriKind.Absolute, out var url)
                     && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp),
-                "AccountLinks:ClientUrl must be the web app's absolute http(s) URL."
-            )
-            .Validate(
-                links =>
-                    links.ConfirmEmailPath.StartsWith('/')
-                    && links.ResetPasswordPath.StartsWith('/'),
-                "AccountLinks paths must start with '/'."
+                "WebApp:Url must be an absolute http or https URL."
             )
             .ValidateOnStart();
 
@@ -65,6 +79,10 @@ public static class OptionConfigurations
             .Validate(
                 proxies => proxies.KnownProxies.All(proxy => IPAddress.TryParse(proxy, out _)),
                 "ForwardedHeaders:KnownProxies must be IP addresses."
+            )
+            .Validate(
+                proxies => proxies.KnownNetworks.All(network => IPNetwork.TryParse(network, out _)),
+                "ForwardedHeaders:KnownNetworks must be CIDR networks."
             )
             .ValidateOnStart();
 
@@ -90,14 +108,13 @@ public static class OptionConfigurations
             )
             .ValidateOnStart();
 
-        // Bearer tokens (ADR 018): the key is required outside Development, where a random one is
-        // made up per process when none is set.
+        // Bearer tokens (ADR 018): the key is always required. The AppHost passes it (a random one
+        // per run in Development); running the API alone, set it in user secrets.
         services
             .AddOptions<JwtSettings>()
             .Bind(configuration.GetSection(JwtSettings.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
-        services.AddSingleton<IPostConfigureOptions<JwtSettings>, DevelopmentJwtSigningKey>();
 
         logger.LogInformation("{Project} were configured", "Options");
 

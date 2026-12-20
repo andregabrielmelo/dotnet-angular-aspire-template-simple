@@ -18,11 +18,26 @@ public class AuthForgotPasswordPost(CustomWebApplicationFactory<Program> factory
     {
         var user = await factory.CreateUserAsync();
 
-        (await Forgot(user.Email.Value)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await Forgot(user.Email.Address)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
-        var link = factory.EmailSender.LastLinkQueryTo(user.Email.Value);
-        link["email"].ShouldBe(user.Email.Value);
+        var link = factory.EmailSender.LastLinkParamsTo(user.Email.Address);
+        link["email"].ShouldBe(user.Email.Address);
         link["code"].ShouldNotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task AnswersTheSameWhenTheEmailCannotBeSent()
+    {
+        var user = await factory.CreateUserAsync();
+        factory.EmailSender.FailWith = new InvalidOperationException("SMTP down");
+        try
+        {
+            (await Forgot(user.Email.Address)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        }
+        finally
+        {
+            factory.EmailSender.FailWith = null;
+        }
     }
 
     [Fact]

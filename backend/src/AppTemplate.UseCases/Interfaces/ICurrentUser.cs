@@ -1,5 +1,3 @@
-using AppTemplate.Core.Aggregates.UserAggregate;
-
 namespace AppTemplate.UseCases.Interfaces;
 
 /// <summary>

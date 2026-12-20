@@ -1,4 +1,5 @@
 using System.Globalization;
+using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.FunctionalTests.Auth;
 
@@ -9,12 +10,12 @@ public class AuthConfirmEmailPost(CustomWebApplicationFactory<Program> factory)
     [Theory]
     [InlineData("bm90LXRoZS1jb2Rl")] // valid Base64Url, but not this account's code
     [InlineData("not base64!")] // a mangled link
-    public async Task ReturnsBadRequestForTheCodeFieldGivenAWrongCode(string code)
+    public async Task ReturnsBadRequestWithItsMessageGivenAWrongCode(string code)
     {
         var email = $"confirm-{Guid.NewGuid():N}@example.com";
         var session = new TestSession(factory);
         await session.RegisterAsync(email);
-        var link = factory.EmailSender.LastLinkQueryTo(email);
+        var link = factory.EmailSender.LastLinkParamsTo(email);
 
         var response = await session.Client.PostAsJsonAsync(
             "/auth/confirm-email",
@@ -23,9 +24,7 @@ public class AuthConfirmEmailPost(CustomWebApplicationFactory<Program> factory)
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (
-            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
-        ).ShouldContain("\"code\"");
+        (await ProblemDetail.OfAsync(response)).ShouldBe(AccountErrors.InvalidCode.Description);
     }
 
     [Fact]

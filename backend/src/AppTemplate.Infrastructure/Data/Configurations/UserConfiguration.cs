@@ -1,5 +1,4 @@
 using AppTemplate.Core.Aggregates.UserAggregate;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AppTemplate.Infrastructure.Data.Configurations;
@@ -22,9 +21,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasVogenConversion()
             .HasMaxLength(UserName.MaxLength)
             .IsRequired();
-
-        // Set by Postgres on insert (EF leaves the column out while the value is unset).
-        builder.Property(entity => entity.CreatedAtUtc).HasDefaultValueSql("now()");
 
         builder.OwnsOne(builder => builder.PhoneNumber);
     }

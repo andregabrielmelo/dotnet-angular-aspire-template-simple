@@ -6,7 +6,7 @@ weight: 130
 # ADR 013: User management with ASP.NET Core Identity
 
 ## Status
-Accepted. Amends [ADR 012]({{< relref "adr-012-jwt-authentication-fastendpoints" >}}): accounts move to ASP.NET Core Identity, while its JWTs, refresh token cookie and revocation stay as they are. Changes [ADR 011]({{< relref "adr-011-role-based-permissions" >}})'s roles into Identity roles; ADR 014 adds rate limits to the account endpoints. Amended by [ADR 015]({{< relref "adr-015-cookie-sessions-aspnetcore-identity" >}}): the JWTs and refresh tokens are gone, and Identity's own cookie is the session, so the parts below about Identity Core without cookies and about ending sessions at refresh describe the earlier setup.
+Accepted. Amends [ADR 012]({{< relref "adr-012-jwt-authentication-fastendpoints" >}}): accounts move to ASP.NET Core Identity, while its JWTs, refresh token cookie and revocation stay as they are. Changes [ADR 011]({{< relref "adr-011-role-based-permissions" >}})'s roles into Identity roles; ADR 014 adds rate limits to the account endpoints. Amended by [ADR 015]({{< relref "adr-015-cookie-sessions-aspnetcore-identity" >}}): the JWTs and refresh tokens are gone, and Identity's own cookie is the session, so the parts below about Identity Core without cookies and about ending sessions at refresh describe the earlier setup. Amended by [ADR 029]({{< relref "adr-029-email-templates-and-fragment-links" >}}): the account emails are Liquid templates, with their codes in the fragment.
 
 ## Context
 ADR 012 left the API with only the minimum: one hashed password per user, checked by hand. It had no lockout, no email confirmation, no password reset and no way to end sessions after a password change, and ADR 012 listed those as gaps to fill before going to production. Writing them by hand is where account security usually goes wrong: reset tokens that don't expire or can be reused, lockouts that reveal who has an account, password changes that leave old sessions alive.
@@ -42,8 +42,8 @@ ASP.NET Core Identity provides all of them, maintained and tested. The [FastEndp
 - **Links:**
   - Codes are Identity's, protected with Data Protection and Base64Url-encoded as Identity's own endpoints do.
   - **The key ring lives in Postgres** (`PersistKeysToDbContext`, the `data_protection_keys` table, application name `AppTemplate`), so a link stays valid after a restart and on every instance.
-  - They are emailed by `AccountEmailSender`, Identity's `IEmailSender<TUser>` over the application's MailKit sender.
-  - `AccountLinks:ClientUrl` (required) is the web app the links open; the AppHost sets it to the Angular app.
+  - They are emailed by `AccountEmailSender`, Identity's `IEmailSender<TUser>` over the application's MailKit sender. (Now Liquid templates sent through `IEmailSender`, with the codes in the fragment; see ADR 029.)
+  - `AccountLinks:ClientUrl` (required) is the web app the links open; the AppHost sets it to the Angular app. (Now `WebApp:Url`; see the update below.)
 - **Ending sessions:** a password change or reset changes the account's security stamp, and Identity's `SecurityStampValidator` ends every other session within 30 minutes (its default interval). `POST /auth/change-password` reissues the cookie of the device that changed it (ADR 015).
 
 ## Consequences
@@ -57,3 +57,9 @@ ASP.NET Core Identity provides all of them, maintained and tested. The [FastEndp
 - **Tests:**
   - The integration tests cover account creation (a refused account, a concurrent race), adding roles, confirming without an email, lockout, codes and the cascade on a real Postgres, and that a code made by one service provider is accepted by another (`AccountCodeProtection`). Identity's token provider reads the system clock, so the one-day code lifespan is checked as configuration, not by moving time.
   - The functional tests drive confirmation, reset and change password through the real endpoints. They lower PBKDF2's iteration count to stay fast.
+
+## Update (2026-12-20): `WebApp:Url`
+`AccountLinks` became `WebApp` (`WebAppSettings`, Infrastructure): `WebApp:Url` is the web app the links open, and `WebAppSettings.Link(path)` builds them. The confirmation and reset paths are constants in `IdentityService`, since the Angular routes don't change per deployment. The URL still comes only from configuration, never from the request's `Host` or `Origin`.
+
+## Update (2026-12-20): templates and fragment links
+`AccountEmailSender` is gone. `IdentityService` sends `EmailConfirmationEmail` and `PasswordResetEmail` through the application's `IEmailSender`, rendered from Liquid templates, and their links carry the code in the fragment (`/auth/confirm-email#userId=…&code=…`), which browsers never send to a server ([ADR 029]({{< relref "adr-029-email-templates-and-fragment-links" >}})).

@@ -9,11 +9,11 @@ The design patterns this template uses, where each one lives, and where to read 
 
 ## Clean Architecture
 
-Dependencies point inward: SharedKernel ← Core ← UseCases ← Infrastructure ← Web. The domain and the use cases know nothing about EF Core, ASP.NET Core or email; the architecture tests (`LayerDependencyTests`, `ProjectReferenceTests`) fail the build when that slips. [ADR 001]({{< relref "architecture-decisions/adr-001-clean-architecture-layering" >}}), [ardalis/CleanArchitecture](https://github.com/ardalis/CleanArchitecture).
+Dependencies point inward: Core ← UseCases ← Infrastructure ← Web, with the base types from the `Redakas.SharedKernel` package below Core ([ADR 020]({{< relref "architecture-decisions/adr-020-a-small-shared-kernel-package" >}})). The domain and the use cases know nothing about EF Core, ASP.NET Core or email; the architecture tests (`LayerDependencyTests`, `ProjectReferenceTests`) fail the build when that slips. [ADR 001]({{< relref "architecture-decisions/adr-001-clean-architecture-layering" >}}), [ardalis/CleanArchitecture](https://github.com/ardalis/CleanArchitecture).
 
 ## REPR endpoints
 
-One class per endpoint, with its Request, the Endpoint and its Response together (and its validator in the same file), instead of controllers with many actions: `Web/Endpoints/<Feature>/`, on [FastEndpoints](https://fast-endpoints.com/). [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}), [DevIQ: REPR](https://deviq.com/design-patterns/repr-design-pattern).
+One class per endpoint, with its own Request, validator and Response in a folder of its own, instead of controllers with many actions: `Web/Endpoints/<Feature>/<Verb>/` ([ADR 026]({{< relref "architecture-decisions/adr-026-a-folder-per-endpoint" >}})), on [FastEndpoints](https://fast-endpoints.com/). [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}), [DevIQ: REPR](https://deviq.com/design-patterns/repr-design-pattern).
 
 ## Mediator, commands and queries
 
@@ -21,11 +21,11 @@ Endpoints send a command or a query (`UseCases/<Feature>/Commands|Queries/`) thr
 
 ## Repository and Specification
 
-Use cases load and save aggregates through a generic `IRepository<T>` (`SharedKernel/IRepository.cs`, implemented by `Infrastructure/Data/EntityFrameworkRepository`). A query that's more than "by id" is a specification class (`Core/Aggregates/UserAggregate/Specifications/UserByIdSpecification`), not a new repository method. Lists that need raw SQL go through **query services** instead (`ListUsersQueryService`). [DevIQ: Repository](https://deviq.com/design-patterns/repository-pattern), [Specification](https://deviq.com/design-patterns/specification-pattern), [Ardalis.Specification](https://github.com/ardalis/Specification).
+Use cases load and save aggregates through a generic `IRepository<T>` (from `Redakas.SharedKernel`, implemented by `Infrastructure/Data/EntityFrameworkRepository`). A query that's more than "by id" is a specification class (`Core/Aggregates/UserAggregate/Specifications/UserByIdSpecification`), not a new repository method. Lists that need raw SQL go through **query services** instead (`ListUsersQueryService`). [DevIQ: Repository](https://deviq.com/design-patterns/repository-pattern), [Specification](https://deviq.com/design-patterns/specification-pattern), [Ardalis.Specification](https://github.com/ardalis/Specification).
 
 ## Result
 
-Use cases return `Result` / `Result<T>` ([Ardalis.Result](https://github.com/ardalis/Result)) instead of throwing for expected outcomes: `NotFound`, `Invalid`, `Forbidden`, `Conflict`. Endpoints turn them into HTTP responses only through `Web/Extensions/ResultExtensions.cs`, as RFC 9457 problem details. [ADR 009]({{< relref "architecture-decisions/adr-009-problem-details-error-contract" >}}).
+Use cases return `Result` / `Result<T>`, C# 15 unions of a value and an `Error` from the `Redakas.Results` package, instead of throwing for expected outcomes. Each failure is a ready-made value in the feature's `<Aggregate>Errors` (`UserErrors.NotFound`): a sentence for people and an `ErrorType` that decides the status. Endpoints turn them into HTTP responses only through `Web/Extensions/ResultExtensions.cs`, as RFC 9457 problem details whose `detail` is the error's description. An aggregate refusing one of its rules throws a `DomainException` instead, which `DomainExceptionMiddleware` answers with 409, and a value object built from invalid input throws, with `TryCreate` for input a user gave. [ADR 009]({{< relref "architecture-decisions/adr-009-problem-details-error-contract" >}}), [ADR 021]({{< relref "architecture-decisions/adr-021-results-as-union-types" >}}), [ADR 022]({{< relref "architecture-decisions/adr-022-aggregates-throw-domain-exceptions" >}}), [ADR 023]({{< relref "architecture-decisions/adr-023-value-objects-throw" >}}).
 
 ## Guard clauses
 
@@ -33,7 +33,7 @@ Methods reject impossible input at their first line, with [Ardalis.GuardClauses]
 
 ## Entities, aggregates and value objects
 
-`User` is an aggregate root (`IAggregateRoot`, `EntityBase<UserId>`): only it changes its state, through methods that enforce its rules. Ids and simple primitives are [Vogen](https://github.com/SteveDunn/Vogen) value objects that validate on construction (`UserId`, `UserName`); compound ones derive from `SharedKernel/ValueObject` (`EmailAddress`). [ADR 005]({{< relref "architecture-decisions/adr-005-vogen-strongly-typed-ids" >}}), [DevIQ: Aggregate](https://deviq.com/domain-driven-design/aggregate-pattern), [Value object](https://deviq.com/domain-driven-design/value-object).
+`User` is an aggregate root (`IAggregateRoot`, `EntityBase<UserId>`): only it changes its state, through methods that enforce its rules. Ids and simple primitives are [Vogen](https://github.com/SteveDunn/Vogen) value objects that validate on construction (`UserId`, `UserName`); compound ones derive from the shared kernel's `ValueObject` (`EmailAddress`). [ADR 005]({{< relref "architecture-decisions/adr-005-vogen-strongly-typed-ids" >}}), [DevIQ: Aggregate](https://deviq.com/domain-driven-design/aggregate-pattern), [Value object](https://deviq.com/domain-driven-design/value-object).
 
 ## Smart enums
 
@@ -41,14 +41,13 @@ Closed sets with behavior are [Ardalis.SmartEnum](https://github.com/ardalis/Sma
 
 ## Domain events
 
-An aggregate records what happened (`RegisterDomainEvent`), and handlers react after `SaveChanges` succeeds (`Infrastructure/Data/EventDispatchInterceptor`, `MediatorDomainEventDispatcher`). A handler that needs only Core lives next to its aggregate (`Core/Aggregates/UserAggregate/Handlers`); one that needs a port lives in UseCases. Best-effort and in-process: see [Transactions and side effects]({{< relref "design-decisions#transactions-and-side-effects" >}}). [DevIQ: Domain events](https://deviq.com/design-patterns/domain-events-pattern).
+An aggregate records what happened (`RegisterDomainEvent`), and handlers react after `SaveChanges` succeeds (`Infrastructure/Data/Interceptors/EventDispatchInterceptor`, `MediatorDomainEventDispatcher`). A handler that needs only Core lives next to its aggregate (`Core/Aggregates/UserAggregate/Handlers`); one that needs a port lives in UseCases. Best-effort and in-process: see [Transactions and side effects]({{< relref "design-decisions#transactions-and-side-effects" >}}). [DevIQ: Domain events](https://deviq.com/design-patterns/domain-events-pattern).
 
 ## Ports and adapters
 
 Core and UseCases declare what they need from the outside world as interfaces (**ports**), and Infrastructure implements them (**adapters**):
 
-- `Core/Interfaces/IEmailSender` → `Infrastructure/Email/MimeKitEmailSender`
-- `Core/Interfaces/ILoggerAdapter<T>` → `Infrastructure/Logging/LoggerAdapter<T>`, eShopOnWeb's logger adapter: no layer depends on `Microsoft.Extensions.Logging`
+- `Core/Interfaces/IEmailSender` → `Infrastructure/Email/MimeKitEmailSender`, which renders each `IEmail` with its Liquid template (`LiquidEmailRenderer`, ADR 029)
 - `UseCases/Interfaces/IIdentityService` → `Infrastructure/Identity/IdentityService`, over ASP.NET Core Identity ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}}))
 - `UseCases/Interfaces/ITokenClaimsService` → `Infrastructure/Identity/IdentityTokenClaimService`, eShopOnWeb's token service ([ADR 018]({{< relref "architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients" >}}))
 

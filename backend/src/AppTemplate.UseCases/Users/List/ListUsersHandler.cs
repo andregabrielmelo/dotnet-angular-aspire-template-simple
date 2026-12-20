@@ -1,4 +1,4 @@
-﻿namespace AppTemplate.UseCases.Users.List;
+namespace AppTemplate.UseCases.Users.List;
 
 public class ListUsersHandler(IListUsersQueryService query)
     : IQueryHandler<ListUsersQuery, Result<PagedResult<UserDto>>>
@@ -13,9 +13,11 @@ public class ListUsersHandler(IListUsersQueryService query)
         var result = await _query.ListAsync(
             request.EffectivePage,
             request.EffectivePerPage,
+            request.EffectiveSort,
+            request.EffectiveSearch,
             cancellationToken
         );
 
-        return Result.Success(result);
+        return result;
     }
 }

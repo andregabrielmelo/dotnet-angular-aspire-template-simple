@@ -6,7 +6,9 @@ weight: 20
 # ADR 002: .NET Aspire for local orchestration
 
 ## Status
-Accepted
+Accepted. Superseded in part by [ADR 033]({{< relref "architecture-decisions/adr-033-compose-deployment" >}}): Aspire also publishes the production deployment, a Docker Compose file, whose migrations run as a bundle ([ADR 034]({{< relref "architecture-decisions/adr-034-migrations-as-a-bundle" >}})).
+
+**Update (2026-12-17, Aspire 17):** the AppHost is a plain `Microsoft.NET.Sdk` project with the `Aspire.Hosting.AppHost` package, since Aspire 17 deprecates `Aspire.AppHost.Sdk` (ASPIRE012). It adds the API by path with `AddDotnetProject` (`Aspire.Hosting.Dotnet`) and references no project, and its build takes the dashboard and DCP from the Aspire CLI bundle (an `aspire` on the PATH, or else `dnx aspire.cli@<version>`, which comes with the .NET SDK).
 
 ## Context
 Running this project locally means starting three things together: a PostgreSQL instance, the Web API, and the Angular dev server, with the frontend pointed at the API's actual (dynamic) port and the API pointed at the database's connection string. `docker-compose` can run the containers, but it doesn't manage the .NET or npm processes, doesn't wire up service discovery/connection strings automatically, and doesn't give a unified view of logs/traces across all three.
@@ -15,7 +17,7 @@ Running this project locally means starting three things together: a PostgreSQL 
 Use .NET Aspire's `AppHost` project as the single local entry point:
 
 - `AddPostgres(...).WithDataVolume().WithLifetime(ContainerLifetime.Persistent)` - a containerized, persistent-by-default Postgres instance.
-- `AddProject<Projects.AppTemplate_Web>(...)` - the API, wired to the database via `WithReference` + `WaitFor` so it doesn't start before Postgres is ready.
+- `AddDotnetProject("web", "../AppTemplate.Web/AppTemplate.Web.csproj")` - the API, added by path, wired to the database via `WithReference` + `WaitFor` so it doesn't start before Postgres is ready.
 - `AddJavaScriptApp(...).WithNpm(...)` (Aspire's JavaScript app hosting) - runs `npm ci` and `npm start` for the Angular frontend, wired to the API the same way, with `PublishAsDockerFile()` available for containerized deployment later.
 
 Running `dotnet run` on the AppHost project starts all three and opens the Aspire dashboard for logs, traces, and endpoint URLs.

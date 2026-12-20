@@ -79,6 +79,8 @@ public partial struct ProjectName
 
 ```csharp
 // Project.cs
+using AppTemplate.Core.Interfaces;
+
 namespace AppTemplate.Core.Aggregates.ProjectAggregate;
 
 /// <summary>
@@ -87,23 +89,23 @@ namespace AppTemplate.Core.Aggregates.ProjectAggregate;
 /// </summary>
 public class Project(UserId ownerId, ProjectName name)
     : EntityBase<Project, ProjectId>,
-        IAggregateRoot
+        IAggregateRoot,
+        IHasTimestamps
 {
     public UserId OwnerId { get; private set; } = ownerId;
     public ProjectName Name { get; private set; } = name;
 
-    /// <summary>When the row was inserted; set by the database, so it's only known once saved.</summary>
+    // Kept by Infrastructure's TimestampInterceptor on every save (IHasTimestamps); the domain
+    // never sets them, so they're only known once saved.
     public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
 
     public static Project Create(UserId ownerId, ProjectName name) => new(ownerId, name);
 
     public bool IsOwnedBy(UserId? userId) => userId == OwnerId;
 
-    public Project Rename(ProjectName newName)
-    {
-        Name = newName;
-        return this;
-    }
+    public void Rename(ProjectName newName) => Name = newName;
 }
 ```
 
@@ -159,13 +161,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         // The list endpoint filters by owner on every call.
         builder.HasIndex(entity => entity.OwnerId);
-
-        builder.Property(entity => entity.CreatedAtUtc).HasDefaultValueSql("now()");
     }
 }
 ```
 
-**Register the Vogen converters** once, centrally, in `Infrastructure/Data/Configurations/VogenEfCoreConverters.cs`. `HasVogenConversion()` doesn't compile without them:
+**Register the Vogen converters** once, centrally, in `Infrastructure/Data/Converters/VogenEfCoreConverters.cs`. `HasVogenConversion()` doesn't compile without them:
 
 ```csharp
 [EfCoreConverter<UserId>]
@@ -191,7 +191,7 @@ dotnet ef migrations add AddProjects \
 dotnet csharpier format .
 ```
 
-Read the generated `Data/Migrations/*_AddProjects.cs`: a `projects` table with snake_case columns (`owner_id`, `created_at_utc`), the primary key, and the index. It's applied automatically when the app starts in Development. `MigrationDriftTests` fails if you change the model and forget this step.
+Read the generated `Data/Migrations/*_AddProjects.cs`: a `projects` table with snake_case columns (`owner_id`, `created_at_utc`, `updated_at_utc`), the primary key, and the index. It's applied automatically when the app starts in Development. `MigrationDriftTests` fails if you change the model and forget this step.
 
 **The list query service**, `Infrastructure/Data/Queries/ListProjectsQueryService.cs`. Its interface comes in step 4. It reads straight into DTOs, without loading aggregates, and like every list query service it starts from `FromSqlRaw` (mirrors `ListUsersQueryService.cs`):
 
@@ -217,7 +217,7 @@ public class ListProjectsQueryService(ApplicationDatabaseContext db) : IListProj
             // EF Core materializes Project from this SQL, so it must return every mapped column
             // (snake_case names). Input is always a {n} placeholder, which EF sends as a parameter.
             .Projects.FromSqlRaw(
-                "SELECT id, owner_id, name, created_at_utc FROM projects WHERE owner_id = {0}",
+                "SELECT id, owner_id, name, created_at_utc, updated_at_utc FROM projects WHERE owner_id = {0}",
                 ownerId.Value
             )
             .AsNoTracking();
@@ -279,6 +279,30 @@ public record ProjectDto(ProjectId Id, ProjectName Name, DateTimeOffset CreatedA
 }
 ```
 
+### The errors
+
+The failures the handlers return are ready-made values at the top of the feature's folder, one readable sentence each: its `detail` is what the client shows ([ADR 021]({{< relref "architecture-decisions/adr-021-results-as-union-types" >}})).
+
+```csharp
+// ProjectErrors.cs
+namespace AppTemplate.UseCases.Projects;
+
+public static class ProjectErrors
+{
+    public static readonly Error NotFound = Result.NotFound("This project doesn't exist.");
+
+    /// <summary>Reading someone else's project without <c>projects:read</c>.</summary>
+    public static readonly Error CannotReadOthers = Result.Forbidden(
+        "You don't have permission to see this project."
+    );
+
+    /// <summary>Renaming or deleting someone else's project.</summary>
+    public static readonly Error CannotChangeOthers = Result.Forbidden(
+        "Only the project's owner can change it."
+    );
+}
+```
+
 ### Create: a command
 
 ```csharp
@@ -293,7 +317,7 @@ public record CreateProjectCommand(ProjectName Name) : ICommand<Result<ProjectDt
 ```csharp
 // Create/CreateProjectHandler.cs
 using AppTemplate.Core.Aggregates.ProjectAggregate;
-using AppTemplate.UseCases.Authorization;
+using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.UseCases.Projects.Create;
 
@@ -307,7 +331,7 @@ public class CreateProjectHandler(IRepository<Project> repository, ICurrentUser 
     )
     {
         if (currentUser.Id is not { } owner)
-            return Result<ProjectDto>.Unauthorized();
+            return AuthenticationErrors.NotSignedIn;
 
         var project = await repository.AddAsync(
             Project.Create(owner, command.Name),
@@ -319,7 +343,7 @@ public class CreateProjectHandler(IRepository<Project> repository, ICurrentUser 
 }
 ```
 
-`AddAsync` saves immediately, in its own transaction, and EF reads back the database-generated `CreatedAtUtc`. A handler that makes several changes which must succeed together needs an explicit transaction ([Transactions And Side Effects]({{< relref "design-decisions#transactions-and-side-effects" >}})).
+`AddAsync` saves immediately, in its own transaction, and `TimestampInterceptor` sets `CreatedAtUtc` and `UpdatedAtUtc` just before the insert. A handler that makes several changes which must succeed together needs an explicit transaction ([Transactions And Side Effects]({{< relref "design-decisions#transactions-and-side-effects" >}})).
 
 ### Get: a query with a resource rule
 
@@ -358,20 +382,20 @@ public class GetProjectHandler(IRepository<Project> repository, ICurrentUser cur
             cancellationToken
         );
         if (project is null)
-            return Result<ProjectDto>.NotFound();
+            return ProjectErrors.NotFound;
 
         if (
             !project.IsOwnedBy(currentUser.Id)
             && !currentUser.HasPermission(Permission.ProjectsRead)
         )
-            return Result<ProjectDto>.Forbidden();
+            return ProjectErrors.CannotReadOthers;
 
         return ProjectDto.FromEntity(project);
     }
 }
 ```
 
-Returning `Forbidden` tells a stranger that the project exists. When that matters, return `NotFound()` for other people's resources instead.
+Returning `Forbidden` tells a stranger that the project exists. When that matters, return `ProjectErrors.NotFound` for other people's resources instead.
 
 ### List: a paged query through a query service
 
@@ -407,7 +431,7 @@ public record ListProjectsQuery(int Page = 1, int PerPage = PaginationConstants.
 
 ```csharp
 // List/ListProjectsHandler.cs
-using AppTemplate.UseCases.Authorization;
+using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.UseCases.Projects.List;
 
@@ -422,7 +446,7 @@ public class ListProjectsHandler(IListProjectsQueryService query, ICurrentUser c
     )
     {
         if (currentUser.Id is not { } owner)
-            return Result<PagedResult<ProjectDto>>.Unauthorized();
+            return AuthenticationErrors.NotSignedIn;
 
         return await _query.ListAsync(owner, request.Page, request.PerPage, cancellationToken);
     }
@@ -461,10 +485,10 @@ public class RenameProjectHandler(IRepository<Project> repository, ICurrentUser 
     {
         var project = await repository.GetByIdAsync(command.ProjectId, cancellationToken);
         if (project is null)
-            return Result<ProjectDto>.NotFound();
+            return ProjectErrors.NotFound;
 
         if (!project.IsOwnedBy(currentUser.Id))
-            return Result<ProjectDto>.Forbidden();
+            return ProjectErrors.CannotChangeOthers;
 
         project.Rename(command.Name);
         await repository.UpdateAsync(project, cancellationToken);
@@ -474,9 +498,9 @@ public class RenameProjectHandler(IRepository<Project> repository, ICurrentUser 
 }
 ```
 
-`DeleteProjectCommand(ProjectId ProjectId) : ICommand<Result>` and its handler follow the same shape: load with `GetByIdAsync`, return `NotFound` or `Forbidden`, then `DeleteAsync` and `Result.Success()`.
+`DeleteProjectCommand(ProjectId ProjectId) : ICommand<Result>` and its handler follow the same shape: load with `GetByIdAsync`, return `ProjectErrors.NotFound` or `ProjectErrors.CannotChangeOthers`, then `DeleteAsync` and `Result.Success`.
 
-Handlers never touch HTTP, EF Core or the `DbContext`. They return a `Result` for every expected outcome and throw only for the unexpected.
+Handlers never touch HTTP, EF Core or the `DbContext`. They return a result for every expected outcome, one of the feature's ready-made errors for a failure, and throw only for the unexpected. An aggregate refusing one of its rules throws a `DomainException`, which Web answers with 409 ([ADR 022]({{< relref "architecture-decisions/adr-022-aggregates-throw-domain-exceptions" >}})).
 
 ## 5. A new permission
 
@@ -488,13 +512,13 @@ Handlers never touch HTTP, EF Core or the `DbContext`. They return a `Result` fo
    public static readonly Permission ProjectsRead = new(nameof(ProjectsRead), "projects:read");
    ```
 2. **`UseCases/Authorization/Role.cs`**: nothing to do for `Admin`, which gets `[.. Permission.List]`. A role that should have only some permissions lists them in its instance. Users get the new permission at their next sign-in or security stamp check, within 30 minutes.
-3. **`frontend/src/app/core/auth/permissions.ts`**: `ProjectsRead: 'projects:read'`, so the UI can show or hide things.
+3. **`frontend/src/app/core/enums/permissions.ts`**: `ProjectsRead: 'projects:read'`, so the UI can show or hide things.
 
 ## 6. Web: the endpoints
 
-One class per operation, in `backend/src/AppTemplate.Web/Endpoints/Projects/`, in the namespace `AppTemplate.Web.Endpoints.Projects`. Each file holds the endpoint, its request, and its validator. It mirrors `Web/Endpoints/Users/`.
+One folder per operation, in `backend/src/AppTemplate.Web/Endpoints/Projects/`, named for its use case's verb (`Create/`, `Get/`, `List/`, `Rename/`, `Delete/`), in the namespace `AppTemplate.Web.Endpoints.Projects.<Verb>`. Each folder holds the endpoint and its own request and validator, one type per file; never share a request or validator between endpoints ([ADR 026]({{< relref "architecture-decisions/adr-026-a-folder-per-endpoint" >}})). It mirrors `Web/Endpoints/Users/`. Design the routes first with [Designing the API]({{< relref "api-design" >}}).
 
-**The response shape**, shared by the endpoints:
+**The response shape**, shared by the endpoints, so it stays at the feature level:
 
 ```csharp
 // ProjectRecord.cs
@@ -510,21 +534,27 @@ public record ProjectRecord(int Id, string Name, DateTimeOffset CreatedAtUtc)
 }
 ```
 
-**A complete endpoint**, `CreateEndpoint.cs`:
+**A complete endpoint**, in `Create/`. The request, `CreateProjectRequest.cs`:
+
+```csharp
+namespace AppTemplate.Web.Endpoints.Projects.Create;
+
+public sealed class CreateProjectRequest
+{
+    public required string Name { get; set; }
+}
+```
+
+The endpoint, `CreateProjectEndpoint.cs`:
 
 ```csharp
 using AppTemplate.Core.Aggregates.ProjectAggregate;
 using AppTemplate.UseCases.Projects.Create;
 using AppTemplate.Web.Extensions;
 
-namespace AppTemplate.Web.Endpoints.Projects;
+namespace AppTemplate.Web.Endpoints.Projects.Create;
 
-public sealed class CreateProjectRequest
-{
-    public required string Name { get; set; }
-}
-
-public class CreateEndpoint(IMediator mediator)
+public class CreateProjectEndpoint(IMediator mediator)
     : Endpoint<CreateProjectRequest, Results<Created<ProjectRecord>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -572,6 +602,14 @@ public class CreateEndpoint(IMediator mediator)
         );
     }
 }
+```
+
+The validator, `CreateProjectValidator.cs`:
+
+```csharp
+using AppTemplate.Core.Aggregates.ProjectAggregate;
+
+namespace AppTemplate.Web.Endpoints.Projects.Create;
 
 public sealed class CreateProjectValidator : Validator<CreateProjectRequest>
 {
@@ -596,8 +634,8 @@ public sealed class CreateProjectValidator : Validator<CreateProjectRequest>
 **The other endpoints** follow the same shape. These are the parts that differ:
 
 ```csharp
-// GetByIdEndpoint.cs: the id comes from the route
-public sealed class GetProjectByIdRequest
+// Get/GetProjectRequest.cs: the id comes from the route
+public sealed class GetProjectRequest
 {
     public int Id { get; set; }
 }
@@ -611,7 +649,7 @@ return result.ToOkResult(ProjectRecord.FromDto);
 ```
 
 ```csharp
-// RenameEndpoint.cs: route value and body together
+// Rename/RenameProjectRequest.cs: route value and body together
 public sealed class RenameProjectRequest
 {
     /// <summary>Bound from the route - FastEndpoints lets route values override the body.</summary>
@@ -623,21 +661,21 @@ public sealed class RenameProjectRequest
 ```
 
 ```csharp
-// DeleteEndpoint.cs: no response body
-public class DeleteEndpoint(IMediator mediator)
+// Delete/DeleteProjectEndpoint.cs: no response body
+public class DeleteProjectEndpoint(IMediator mediator)
     : Endpoint<DeleteProjectRequest, Results<NoContent, ProblemHttpResult>>
 // Configure(): Delete("/projects/{id}");
 // ExecuteAsync(): return result.ToNoContentResult();
 ```
 
-**The list endpoint**, `ListEndpoint.cs`, binds the paging query parameters and maps a page of DTOs to a page of records:
+**The list endpoint**, in `List/`, binds the paging query parameters and maps a page of DTOs to a page of records. It's shown as one block here; in the folder, each type is its own file (`ListProjectsRequest.cs`, `ProjectListResponse.cs`, `ListProjectsEndpoint.cs`, `ListProjectsValidator.cs`):
 
 ```csharp
 using AppTemplate.UseCases.Projects;
 using AppTemplate.UseCases.Projects.List;
 using AppTemplate.Web.Extensions;
 
-namespace AppTemplate.Web.Endpoints.Projects;
+namespace AppTemplate.Web.Endpoints.Projects.List;
 
 public sealed class ListProjectsRequest
 {
@@ -669,13 +707,13 @@ public record ProjectListResponse : UseCases.PagedResult<ProjectRecord>
         );
 }
 
-public class ListEndpoint(IMediator mediator)
+public class ListProjectsEndpoint(IMediator mediator)
     : Endpoint<ListProjectsRequest, Results<Ok<ProjectListResponse>, ProblemHttpResult>>
 {
     public override void Configure()
     {
         Get("/projects");
-        // Summary(...), Tags("Projects"), Description(...) as in CreateEndpoint
+        // Summary(...), Tags("Projects"), Description(...) as in CreateProjectEndpoint
     }
 
     public override async Task<Results<Ok<ProjectListResponse>, ProblemHttpResult>> ExecuteAsync(
@@ -705,7 +743,7 @@ public sealed class ListProjectsValidator : Validator<ListProjectsRequest>
 }
 ```
 
-In Web, write `UseCases.PagedResult<T>` in full: `Ardalis.Result` has a `PagedResult<T>` too, and both namespaces are global usings there, so the short name doesn't compile. The users list also adds a `Link` header with first, previous, next and last URLs; copy `AddLinkHeader` from `Web/Endpoints/Users/ListEndpoint.cs` if your clients want it.
+The users list also adds a `Link` header with first, previous, next and last URLs (`HttpContext.AddPaginationLinks`), and sorts (`sort`) and searches (`q`) on the server, as every paged collection should ([ADR 027]({{< relref "architecture-decisions/adr-027-server-side-sorting-and-search" >}})). To add them here, follow [Sort and search a list]({{< relref "cookbook#sort-and-search-a-list" >}}) and copy from `Web/Endpoints/Users/List/`.
 
 ## 7. Update the API contract
 
@@ -719,42 +757,60 @@ scripts/export-openapi.sh
 cd frontend && npm run api:generate
 ```
 
-`backend/openapi/v1.json` gains the `/projects` paths, and `frontend/src/app/core/api/api-types.ts` gains `ProjectRecord`, `CreateProjectRequest`, `RenameProjectRequest` and `PagedResultOfProjectRecord`. Commit both files. CI fails when either is stale.
+`backend/openapi/v1.json` gains the `/projects` paths, and `frontend/src/app/core/types/api-types.ts` gains `ProjectRecord`, `CreateProjectRequest`, `RenameProjectRequest` and `PagedResultOfProjectRecord`. Commit both files. CI fails when either is stale.
 
 ## 8. Frontend: the Angular feature
 
-Everything here lives in `frontend/src/app/features/projects/`. It mirrors `features/users/`.
+Everything here lives in `frontend/src/app/features/projects/`, laid out like every feature ([ADR 032]({{< relref "architecture-decisions/adr-032-frontend-structure" >}}); `npm run lint` checks it):
 
-**Types**, `projects-model.ts`. Aliases of the generated schemas, so a renamed field fails the build:
+```
+features/projects/
+  projects.routes.ts
+  pages/projects-page/                  projects-page.ts, .html, .spec.ts
+  components/project-form-dialog/       project-form-dialog.ts, .html
+  services/projects-service.ts          and its spec
+  types/projects-model.ts
+```
+
+It mirrors `features/users/`. Each component has its own folder, named for the entity and what it does, as `ng generate component features/projects/components/project-form-dialog` creates; add `testing/` or more components only when a file needs them. [The frontend]({{< relref "guides/frontend" >}}) has the full table and dialog examples; this step shows what's specific to a new feature.
+
+**Types**, `types/projects-model.ts`. Aliases of the generated schemas, so a renamed field fails the build:
 
 ```ts
-import { ApiSchema } from '../../core/api/api-schema';
+import type { ApiSchema } from '../../../core/types/api-schema';
 
-// Shapes returned by the Web API's /projects endpoints, generated from its OpenAPI document.
+// Shapes of the Web API's /projects endpoints, generated from its OpenAPI document.
 export type Project = ApiSchema<'ProjectRecord'>;
 export type ProjectPage = ApiSchema<'PagedResultOfProjectRecord'>;
 export type CreateProjectRequest = ApiSchema<'CreateProjectRequest'>;
 export type RenameProjectRequest = ApiSchema<'RenameProjectRequest'>;
 ```
 
-**HTTP calls**, `projects-service.ts`. Components never inject `HttpClient`, and ESLint enforces it:
+**HTTP calls**, `services/projects-service.ts`. Components never inject `HttpClient`, and ESLint enforces it:
 
 ```ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { CreateProjectRequest, Project, ProjectPage, RenameProjectRequest } from './projects-model';
-import { API_BASE } from '../../core/api/api-paths';
+import type { Observable } from 'rxjs';
+import { API_BASE } from '../../../core/constants/api-paths';
+import { type TableQuery, toQueryParams } from '../../../shared/components/data-table/table-query';
+import type {
+  CreateProjectRequest,
+  Project,
+  ProjectPage,
+  RenameProjectRequest,
+} from '../types/projects-model';
 
 const BASE = `${API_BASE}/projects`;
 
-/** The projects API (reached through the dev server proxy, see API_BASE). */
+/** The projects API. Writes return the project, which callers use as the new state. */
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
   private readonly http = inject(HttpClient);
 
-  list(page: number, perPage: number): Observable<ProjectPage> {
-    return this.http.get<ProjectPage>(BASE, { params: { page, per_page: perPage } });
+  /** One page, as the table's URL state asks for it. */
+  list(query: TableQuery): Observable<ProjectPage> {
+    return this.http.get<ProjectPage>(BASE, { params: toQueryParams(query) });
   }
 
   create(request: CreateProjectRequest): Observable<Project> {
@@ -773,111 +829,46 @@ export class ProjectsService {
 
 The browser sends the session cookie for you, and HttpClient adds the antiforgery token to requests other than GET.
 
-**The page**, `projects-page.ts`. It keeps the page number in the URL (`?page=2`, bound as an input by `withComponentInputBinding`), loads the list with `rxResource`, uses a reactive form, and reads validation messages from the problem details `errors` object:
+**The page**, `pages/projects-page/`, is a table, as every collection is ([A table]({{< relref "guides/frontend#a-table" >}}); mirrors `user-list-page`):
+- `page`, `size`, `sort` and `q` inputs, bound from the URL by `withComponentInputBinding`, and `injectTableQuery(...)` with the column-to-sort-field map and the default order. The projects API of step 6 only pages, so the map starts empty and the columns set `enableSorting: false`; once it sorts and searches ([Sort and search a list]({{< relref "cookbook#sort-and-search-a-list" >}})), map the columns (`{ name: 'name' }`) and add a `filterPlaceholder`;
+- an `rxResource` that loads `service.list(tableQuery.query())`, so the table reloads whenever the URL changes;
+- the columns: the name (a button that opens the rename dialog), and an `actions` column whose "…" menu has Rename and Delete;
+- `<app-data-table>` with pagination (`paginated`), which also shows the loading, error, empty and no-results states;
+- a "New project" button that calls the dialog's `openToCreate()`.
+
+**The dialog**, `components/project-form-dialog/`, creates and renames, and saves itself ([A dialog]({{< relref "guides/frontend#a-dialog" >}})): a Signal Form ([ADR 031]({{< relref "architecture-decisions/adr-031-signal-forms" >}})) with `required` and `maxLength` validators carrying their messages, `<app-field-errors>` under the input, and a `submit(form, action)` whose action returns `fieldErrorsFrom(error, { name: form.name })`, so a 400's field errors land under their field. Any other failure shows `problemMessage(error, 'Could not save the project. Try again.')`. On success it closes, emits the saved project, and the page shows a toast and reloads.
+
+**Delete** asks first in an alert dialog that names the project ("Delete Website redesign?"), then reloads the page. Use no inline scripts or event-handler attributes: the content security policy blocks them.
+
+**The routes**, in the feature's `projects.routes.ts`:
 
 ```ts
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-  numberAttribute,
-  signal,
-} from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { Project } from './projects-model';
-import { ProjectsService } from './projects-service';
+import type { Routes } from '@angular/router';
 
-const PAGE_SIZE = 10;
-
-/** `?page=` as a page number: a positive integer, or 1 when it's missing or anything else. */
-function toPage(value: unknown): number {
-  const page = numberAttribute(value, 1);
-  return Number.isInteger(page) && page >= 1 ? page : 1;
-}
-
-/** The signed-in user's own projects: list, create and delete. */
-@Component({
-  selector: 'app-projects-page',
-  imports: [ReactiveFormsModule, RouterLink],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './projects-page.html',
-})
-export class ProjectsPage {
-  private readonly projectsService = inject(ProjectsService);
-  private readonly formBuilder = inject(FormBuilder);
-
-  readonly page = input(1, { transform: toPage });
-
-  /** The current page, loaded again whenever the page changes or `reload()` is called. */
-  protected readonly projects = rxResource({
-    params: () => ({ page: this.page() }),
-    stream: ({ params }) => this.projectsService.list(params.page, PAGE_SIZE),
-  });
-
-  protected readonly errorMessage = signal<string | null>(null);
-
-  readonly form = this.formBuilder.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-  });
-
-  create(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.errorMessage.set(null);
-    this.projectsService.create({ name: this.form.getRawValue().name.trim() }).subscribe({
-      next: () => {
-        this.projects.reload();
-        this.form.reset();
-      },
-      error: (error: HttpErrorResponse) =>
-        this.errorMessage.set(
-          // A 400 is problem details with an `errors` object keyed by field name.
-          error.status === 400
-            ? (error.error?.errors?.name?.[0] ?? 'Check the name and try again.')
-            : 'The project could not be created. Please try again later.',
-        ),
-    });
-  }
-
-  delete(project: Project): void {
-    this.errorMessage.set(null);
-    this.projectsService.delete(project.id).subscribe({
-      next: () => this.projects.reload(),
-      error: () => this.errorMessage.set(`Could not delete ${project.name}.`),
-    });
-  }
-}
+/** The signed-in user's projects (under the app layout, at /projects). */
+export const PROJECTS_ROUTES: Routes = [
+  {
+    path: '',
+    title: 'Projects',
+    loadComponent: () =>
+      import('./pages/projects-page/projects-page').then((m) => m.ProjectsPage),
+  },
+];
 ```
 
-**The template**, `projects-page.html`, follows `features/profile/profile-page.html`:
-- a form with a labelled input
-- an error tied to the input with `aria-describedby`
-- `role="alert"` on the error message
-- an `@for` list over `projects.value().items` (inside `@if (projects.hasValue())`) with an `@empty` row, and "Could not load your projects." when `projects.error()` is set
-- Previous/Next links (`[routerLink]="[]"` with `[queryParams]="{ page: page() + 1 }"`) and "Page x of y" when there is more than one page, as in `features/users/users-page.html`
-
-Use no inline scripts or event-handler attributes: the content security policy blocks them.
-
-**The route**, in `frontend/src/app/app.routes.ts`:
+`frontend/src/app/app.routes.ts` loads them among the `children` of the signed-in parent route (the one with `AppLayout`, whose `canActivateChild` is `authGuard`), so every page of the feature gets the top bar and is guarded:
 
 ```ts
 {
   path: 'projects',
-  canActivate: [authGuard],
-  loadComponent: () => import('./features/projects/projects-page').then((m) => m.ProjectsPage),
+  loadChildren: () =>
+    import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
 },
 ```
 
-For a page only some users may open, add `permissionGuard(Permission.X)` next to `authGuard`, as the `users` route does. Guards only decide what to show; the API enforces every rule itself.
+For a page only some users may open, add `canActivate: [permissionGuard(Permission.X)]` to its route, as `users.routes.ts` does. Guards only decide what to show; the API enforces every rule itself.
 
-**A link to it** on `features/home/home-page.html`: `<a routerLink="/projects">Projects</a>`, styled like its neighbours.
+**A link to it** in the top bar, `shared/components/app-header/app-header.html`: a ghost `hlmBtn` with `routerLink="/projects"` and `routerLinkActive`, before the Users link.
 
 ## 9. Tests
 
@@ -910,7 +901,7 @@ public async Task ReturnsForbiddenForSomeoneElseAndChangesNothing()
 
     var result = await Handle();
 
-    result.Status.ShouldBe(ResultStatus.Forbidden);
+    result.ShouldFailWith(ProjectErrors.CannotChangeOthers);
     _project.Name.Value.ShouldBe("Website");
     await _repository
         .DidNotReceive()
@@ -918,11 +909,11 @@ public async Task ReturnsForbiddenForSomeoneElseAndChangesNothing()
 }
 ```
 
-Cover each `Result` a handler can return: success, `NotFound`, `Forbidden`, and the permission that overrides ownership. In a test namespace such as `AppTemplate.UnitTests.UseCases.Projects`, add `using AppTemplate.UseCases.Projects;` rather than writing `UseCases.Projects.ProjectDto`, which resolves against the test namespace.
+Cover each result a handler can return (`ShouldSucceed()` and `ShouldFailWith(...)` come from `backend/tests/Shared/ResultAssertions.cs`): success, `NotFound`, `Forbidden`, and the permission that overrides ownership. In a test namespace such as `AppTemplate.UnitTests.UseCases.Projects`, add `using AppTemplate.UseCases.Projects;` rather than writing `UseCases.Projects.ProjectDto`, which resolves against the test namespace.
 
 **Integration tests** (`backend/tests/AppTemplate.IntegrationTests/Data/`) are only needed for persistence behavior of your own, such as a new unique index or a raw-SQL query service; mirror `EmailUniqueIndex` and `ListUsersQueryServiceList`. `MigrationDrift` already covers the new migration.
 
-**Functional tests** send real HTTP requests through the whole API to a real Postgres, one class per route and verb in `backend/tests/AppTemplate.FunctionalTests/ApiEndpoints/` (mirrors `UserGetById.cs`). `ProjectsPost.cs` and `ProjectGetById.cs`:
+**Functional tests** send real HTTP requests through the whole API to a real Postgres, one class per route and verb in a folder per feature, `backend/tests/AppTemplate.FunctionalTests/Projects/` (mirrors `User/UserGetById.cs`). `ProjectsPost.cs` and `ProjectGetById.cs`:
 
 ```csharp
 [Trait(TestCategories.Name, TestCategories.RequiresDocker)]
@@ -999,7 +990,7 @@ public class ProjectGetById(CustomWebApplicationFactory<Program> factory)
   - a missing id (404)
   - for lists: paging, and that callers see only their own rows
 
-**Frontend specs** live next to their files: `projects-service.spec.ts` checks URLs, methods and bodies with `HttpTestingController`; `projects-page.spec.ts` checks the rendered list, the page from the URL (`fixture.componentRef.setInput('page', 2)`), creating a project, and showing a 400's field message. The list loads through `rxResource`, so run `TestBed.tick()` before expecting its request and `await fixture.whenStable()` after flushing it. Mirror `users-service.spec.ts` and `users-page.spec.ts`.
+**Frontend specs** live next to their files: `projects-service.spec.ts` checks URLs, methods and bodies with `HttpTestingController`; `projects-page.spec.ts` checks the rendered rows, the page from the URL (`fixture.componentRef.setInput('page', 2)`), creating a project through the dialog, and showing a 400's field message. The list loads through `rxResource`, so run `TestBed.tick()` before expecting its request and `await fixture.whenStable()` after flushing it. Dialogs and toasts render in overlays: find them in `document` with the helpers in `shared/testing`. Mirror `users-service.spec.ts` and `user-list-page.spec.ts`.
 
 Some tests need no changes:
 - The **architecture tests** check that the new endpoints live in a feature namespace under `AppTemplate.Web`, that the handlers live in UseCases, and that the names end in `Command` or `Query`.
@@ -1010,7 +1001,7 @@ Some tests need no changes:
 Run the [done-means checklist](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/blob/main/AGENTS.md#13-done-means). From `backend/`:
 
 ```bash
-dotnet csharpier format . && dotnet build AppTemplate.slnx && dotnet test AppTemplate.slnx
+dotnet csharpier format . && dotnet build AppTemplate.slnx && dotnet test AppTemplate.slnx --max-parallel-test-modules 1
 ```
 
 From `frontend/`:
@@ -1024,7 +1015,7 @@ Then run the app (`dotnet run --project src/AppTemplate.AppHost`), open the `ang
 ## 11. Later: removing the `User` reference
 
 Once your own features exist, most of the `User` slice is no longer needed as an example. Part of it is how people sign in, though:
-- **Keep** the `User` aggregate (the profile; the account is Identity's `ApplicationUser`), registration, sign-in and logout (`Web/Endpoints/Authentication/`, `Web/Services/`, `UseCases/Authentication/`, `UseCases/Users/Register/`, `Infrastructure/Identity/`), and `GET /users/me` (`MeEndpoint`, `GetCurrentUserHandler`): the frontend's `CurrentUserService` uses it for the user's name and permissions.
+- **Keep** the `User` aggregate (the profile; the account is Identity's `ApplicationUser`), registration, sign-in and logout (`Web/Endpoints/Authentication/`, `Web/Services/`, `UseCases/Authentication/`, `UseCases/Users/Register/`, `Infrastructure/Identity/`), and `GET /users/me` (`GetCurrentUserEndpoint`, `GetCurrentUserHandler`): the frontend's `CurrentUserService` uses it for the user's name and permissions.
 - **Delete** what's only an example: the update, delete and list endpoints, their use cases and tests, `features/users/`, and the `users:*` permissions you don't need.
 - **Keep** `ICurrentUser`, `Permission` and `Role`: they are the authorization mechanism, not the example.
 - Moving the profile fields you don't need off `User` (such as the phone number) needs a migration.

@@ -1,8 +1,6 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Caching;
-using AppTemplate.UseCases.Interfaces;
 using Microsoft.Extensions.Caching.Hybrid;
 
 namespace AppTemplate.UseCases.Users.Update;
@@ -28,16 +26,16 @@ public class UpdateUserHandler(
     {
         var user = await repository.GetByIdAsync(command.UserId, cancellationToken);
         if (user == null)
-            return Result<UserDto>.NotFound();
+            return UserErrors.NotFound;
 
         var isOwnProfile = currentUser.Id == user.Id;
         if (!isOwnProfile && !currentUser.HasPermission(Permission.UsersWrite))
-            return Result<UserDto>.Forbidden();
+            return UserErrors.CannotUpdateOthers;
 
-        var phoneNumber = MergePhoneNumber(user.PhoneNumber, command, out var missingParts);
-        if (missingParts.Count > 0)
+        var phoneNumber = MergePhoneNumber(user.PhoneNumber, command, out var incomplete);
+        if (incomplete)
         {
-            return Result<UserDto>.Invalid(missingParts);
+            return UserErrors.PhoneNumberIncomplete;
         }
 
         user.UpdateName(command.UserName);
@@ -53,7 +51,7 @@ public class UpdateUserHandler(
         );
 
         var dto = new UserDto(user.Id, user.Name, user.PhoneNumber);
-        return Result<UserDto>.Success(dto);
+        return dto;
     }
 
     /// <summary>
@@ -61,15 +59,15 @@ public class UpdateUserHandler(
     /// Like a PATCH, each part sent replaces the saved one and each part left out keeps it. A
     /// blank country code or number counts as left out, since nothing removes the phone number;
     /// an empty extension removes just the extension. A country code or number that is neither
-    /// sent nor saved is reported in <paramref name="missingParts"/>.
+    /// sent nor saved makes it <paramref name="incomplete"/>.
     /// </summary>
     private static PhoneNumber? MergePhoneNumber(
         PhoneNumber? saved,
         UpdateUserCommand command,
-        out List<ValidationError> missingParts
+        out bool incomplete
     )
     {
-        missingParts = [];
+        incomplete = false;
         var sentCountryCode = string.IsNullOrWhiteSpace(command.PhoneCountryCode)
             ? null
             : command.PhoneCountryCode;
@@ -90,24 +88,7 @@ public class UpdateUserHandler(
             var sent => sent,
         };
 
-        if (countryCode is null)
-        {
-            missingParts.Add(MissingPart(nameof(command.PhoneCountryCode)));
-        }
-        if (number is null)
-        {
-            missingParts.Add(MissingPart(nameof(command.PhoneNumber)));
-        }
-
-        return countryCode is null || number is null
-            ? null
-            : new PhoneNumber(countryCode, number, extension);
+        incomplete = countryCode is null || number is null;
+        return incomplete ? null : new PhoneNumber(countryCode!, number!, extension);
     }
-
-    private static ValidationError MissingPart(string identifier) =>
-        new()
-        {
-            Identifier = identifier,
-            ErrorMessage = "A phone number needs both its country code and its number.",
-        };
 }

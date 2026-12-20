@@ -6,7 +6,9 @@ weight: 170
 # ADR 017: HybridCache for user reads, with Redis as its distributed layer
 
 ## Status
-Accepted.
+Accepted. Amended by [ADR 021]({{< relref "adr-021-results-as-union-types" >}}).
+
+**Update (2026-12-18, union results):** cached results are `Redakas.Results` unions, which round-trip through System.Text.Json by their `[JsonUnion]` structural classifier, and `CachingBehavior` recognizes a failure as `IUnion { Value: Error }`. `EmailAddress` now serializes as a string, so `GetCurrentUserQuery`'s key gains a `v2` ([ADR 021]({{< relref "adr-021-results-as-union-types" >}}), [ADR 023]({{< relref "adr-023-value-objects-throw" >}})).
 
 ## Context
 Some reads happen far more often than the data changes. The SPA calls `GET /users/me` on every page load, and a profile page reads `GET /users/{id}`; each one went to Postgres, and `/users/me` to the Identity account as well. Almost every endpoint is authenticated and permission-gated, so a cache must never serve data to someone who isn't allowed to see it, and must never serve stale data after a write.

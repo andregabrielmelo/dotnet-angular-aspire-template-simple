@@ -2,7 +2,6 @@ using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.Infrastructure.Identity;
 using AppTemplate.UseCases.Authorization;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AppTemplate.Infrastructure.Data;

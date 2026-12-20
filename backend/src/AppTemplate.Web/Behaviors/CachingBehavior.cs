@@ -1,6 +1,7 @@
-using AppTemplate.Core.Interfaces;
+using System.Runtime.CompilerServices;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.UseCases.Caching;
+using AppTemplate.Web.Logging;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Options;
 
@@ -17,13 +18,13 @@ namespace AppTemplate.Web.Behaviors;
 public class CachingBehavior<TMessage, TResponse>(
     HybridCache cache,
     IOptions<CachingSettings> settings,
-    ILoggerAdapter<CachingBehavior<TMessage, TResponse>> logger
+    ILogger<CachingBehavior<TMessage, TResponse>> logger
 ) : IPipelineBehavior<TMessage, TResponse>
     where TMessage : IMessage
 {
     private readonly HybridCache _cache = cache;
     private readonly IOptions<CachingSettings> _settings = settings;
-    private readonly ILoggerAdapter<CachingBehavior<TMessage, TResponse>> _logger = logger;
+    private readonly ILogger<CachingBehavior<TMessage, TResponse>> _logger = logger;
 
     public async ValueTask<TResponse> Handle(
         TMessage message,
@@ -44,9 +45,9 @@ public class CachingBehavior<TMessage, TResponse>(
                 static async (state, token) =>
                 {
                     // The factory only runs on a miss.
-                    state.logger.LogDebug("Cache miss for {CacheKey}", state.CacheKey);
+                    LogMessages.CacheMiss(state.logger, state.CacheKey);
                     var response = await state.next(state.message, token);
-                    return response is Ardalis.Result.IResult { Status: not ResultStatus.Ok }
+                    return response is IUnion { Value: Error }
                         ? throw new NotCachedException(response)
                         : response;
                 },
@@ -63,7 +64,9 @@ public class CachingBehavior<TMessage, TResponse>(
         }
     }
 
-    // TODO: This is workaround for the fact that error results are being cached. Review if there is not a better way to handle this.
+    // HybridCache stores whatever its factory returns and has no "don't store this" result, so a
+    // factory that must not store an error throws it out, and Handle catches it. Exceptions as
+    // control flow, on purpose: CachingBehaviorHandle covers it, joined callers included.
     private sealed class NotCachedException(TResponse response) : Exception
     {
         public TResponse Response { get; } = response;

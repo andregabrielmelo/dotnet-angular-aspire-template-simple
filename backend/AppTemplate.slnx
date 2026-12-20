@@ -10,7 +10,6 @@
     <Project Path="src/AppTemplate.Core/AppTemplate.Core.csproj" />
     <Project Path="src/AppTemplate.Infrastructure/AppTemplate.Infrastructure.csproj" />
     <Project Path="src/AppTemplate.ServiceDefaults/AppTemplate.ServiceDefaults.csproj" />
-    <Project Path="src/AppTemplate.SharedKernel/AppTemplate.SharedKernel.csproj" />
     <Project Path="src/AppTemplate.UseCases/AppTemplate.UseCases.csproj" />
     <Project Path="src/AppTemplate.Web/AppTemplate.Web.csproj" />
   </Folder>

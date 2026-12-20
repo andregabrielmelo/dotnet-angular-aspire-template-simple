@@ -12,9 +12,9 @@ Short recipes for things that come up after the first feature. Each one lists th
 1. Add an instance to the `Permission` smart enum (`UseCases/Authorization/Permission.cs`): `public static readonly Permission ProjectsRead = new(nameof(ProjectsRead), "projects:read");`. `Permission.List` picks it up.
 2. Grant it to the roles that should have it in `UseCases/Authorization/Role.cs` (`Admin` gets `[.. Permission.List]` already). Users get it at their next sign-in or security stamp check, within 30 minutes (`ApplicationClaimsPrincipalFactory` writes it as a `permissions` claim).
 3. Protect the endpoint in the way that fits:
-   - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/ListEndpoint.cs`.
-   - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return `Result.Forbidden()`. See `UseCases/Users/Update/UpdateUserHandler.cs`.
-4. Add it to `frontend/src/app/core/auth/permissions.ts`, so the UI can hide what the user can't do.
+   - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/List/ListUsersEndpoint.cs`.
+   - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return a `Forbidden` error that names the action, from the feature's `<Aggregate>Errors` (`UserErrors.CannotUpdateOthers`). See `UseCases/Users/Update/UpdateUserHandler.cs`.
+4. Add it to `frontend/src/app/core/enums/permissions.ts`, so the UI can hide what the user can't do.
 5. In functional tests, sign in with a role that has it and one that doesn't (`factory.CreateSignedInSessionAsync(Role.Admin)` and `factory.CreateSignedInSessionAsync()`), and test both. Add a case to `RolePermissionsFor` (unit tests) for the roles that get it. In text, write `Permission.X.Value`: its `ToString()` is the C# name.
 
 ## Make an endpoint public
@@ -24,43 +24,55 @@ Short recipes for things that come up after the first feature. Each one lists th
 3. Give it a rate limit policy ([below](#limit-one-endpoint)), especially if it does anything expensive or sends email.
 4. The SPA reaches it like any other `api/...` URL; the browser sends the session cookie only if there is one, and a public endpoint simply ignores it.
 
-## Filter or sort a list
+## Sort and search a list
 
-1. Add the parameters to the request class, with `[BindFrom("snake_case_name")]` (see `ListUsersRequest` in `Web/Endpoints/Users/ListEndpoint.cs`), and validate them, for example against a fixed set of sort keys.
-2. Pass them through the query record to the query-service interface.
-3. **Filters** go in the query service's `FromSqlRaw` SQL as `WHERE` conditions, with each value as a `{n}` placeholder, which EF sends as a parameter:
+A paged collection sorts and searches on the server ([ADR 027]({{< relref "architecture-decisions/adr-027-server-side-sorting-and-search" >}}), [Designing the API]({{< relref "api-design" >}}#sorting-and-searching-collections)). `GET /users` does both; copy its pieces:
+
+1. **The sortable fields:** an enum next to the query (`UseCases/Users/List/UserSortField.cs`), with the default first. The query takes a `SortOrder<TField>?` (`UseCases/Sorting`) and the search text, fills in their defaults (`EffectiveSort`, `EffectiveSearch`), and puts both in its cache key if it's cacheable (`ListUsersQuery`).
+2. **The request:** `sort` and `q` (`PaginationConstants.SortParameter`, `SearchParameter`) in the endpoint's request, with `[BindFrom(...)]`. The validator accepts only the enum's names (`SortParameter.IsValid<TField>`, with `SortParameter.Describe<TField>()` naming them in the message) and at most `PaginationConstants.MaxSearchLength` characters of `q`; the endpoint parses `sort` with `SortParameter.TryParse` (see `Web/Endpoints/Users/List/`).
+3. **The search** goes in the query service's `FromSqlRaw` SQL, ignoring case and accents, with the text as a `{n}` parameter escaped by `SearchPatterns.Literal`, which EF sends as a parameter:
    ```csharp
    _db.Projects.FromSqlRaw(
-       "SELECT id, owner_id, name, created_at_utc FROM projects WHERE owner_id = {0} AND name ILIKE {1}",
+       """
+       SELECT id, owner_id, name, created_at_utc, updated_at_utc
+       FROM projects
+       WHERE owner_id = {0}
+         AND ({1} = '' OR unaccent(name) ILIKE '%' || unaccent({1}) || '%' ESCAPE '\')
+       """,
        ownerId.Value,
-       $"%{nameContains}%"
+       SearchPatterns.Literal(search)
    )
    ```
-   For an optional filter, choose between two constant SQL strings (with and without the condition) in code. Never assemble the SQL from request values.
-4. **Sorting** is LINQ on top, never SQL text built from input. Map each allowed sort key to a fixed `OrderBy` (for example a `switch` over `"name"`/`"created"`), and end with a unique column (`.ThenBy(p => p.Id)`) so pages don't repeat or skip rows. Never paste a sort key or any other request value into the SQL string.
+   Never assemble the SQL from request values.
+4. **The order** is LINQ on top, never SQL text built from input: a `switch` over the enum to a fixed `OrderBy`, ending with the id (`.ThenBy(p => p.Id)`) so pages don't repeat or skip rows (see `Infrastructure/Data/Queries/UserQueryExtensions.cs`). Count the same filtered query, so the total is of what matches.
 5. Add an index for a filter used on every call (`builder.HasIndex(...)`, then a migration).
-6. Test it in functional tests: the filter, each sort order, and paging with the filter applied.
+6. Test it: the query service in integration tests (`ListUsersQueryServiceList`: each order, the search with accents and `%`, paging with the search applied), and the parameters in functional tests (`UserList`: an unknown sort field and a long `q` are 400s).
 
 ## Send an email
 
 `IEmailSender` (`Core/Interfaces/IEmailSender.cs`) sends through MailKit to the `Mailserver` host, which is Mailpit when you run the AppHost. Open the `mailpit` resource's http endpoint in the Aspire dashboard to read what was sent.
 
-1. Inject `IEmailSender` into the handler (or domain event handler) that decides to send, and call `SendAsync(to, subject, body, cancellationToken)`. The sender is `Mailserver:FromAddress`.
-2. Keep addresses and subjects in an options class rather than in code ([Add a setting](#add-a-setting)).
-3. In functional tests the factory replaces the sender with `FakeEmailSender`. Assert on `factory.EmailSender.Sent`, as the recipe below does.
-4. Don't log the email address or body. They're personal data, and nothing redacts logs.
+An email is a template ([ADR 029]({{< relref "architecture-decisions/adr-029-email-templates-and-fragment-links" >}})); copy `Infrastructure/Email/Templates/PasswordReset/`:
+
+1. **The record:** `public sealed record WelcomeEmail(string To, string Name) : IEmail;` with data only (names, ids, codes), never a link or wording. Put it next to its template, or in Core next to its aggregate when Core sends it.
+2. **The template class**, `IEmailTemplate<WelcomeEmail>`: `Name` is its folder, and `Values` the values the files read besides the record, such as a link built with `WebAppSettings.Link` (or `LinkWithFragment` for a code or token, which must never be in the query string).
+3. **The Liquid files** in `Templates/Welcome/`: `Subject.liquid` (one line), `Text.liquid` and `Html.liquid`, reading the record's properties in camelCase (`{{ name }}`) and the values (`{{ link }}`). Use `{% render 'Shared/Button.liquid', label: '…', url: link %}` and `Shared/Footer.liquid`. Never `raw`: the renderer encodes every value in the HTML.
+4. **Register it** in `InfrastructureServiceExtensions`: `.AddSingleton<IEmailTemplate<WelcomeEmail>, WelcomeEmailTemplate>()`. `LiquidEmailRendererRender.EveryEmailHasARegisteredTemplate` fails until you do.
+5. **Send it** from the handler (or domain event handler) that decides to: `await emailSender.SendAsync(new WelcomeEmail(to, name), cancellationToken);`. The sender is `Mailserver:FromAddress`.
+6. **Test it:** a case in `LiquidEmailRendererRender` for its subject, link and encoding, and in functional tests assert on `factory.EmailSender.Sent`, which holds it rendered.
+7. Don't log the address, subject or body. They're personal data, and nothing redacts logs.
 
 Sending inside the request adds the SMTP round trip to its time, and a failure isn't retried. For mail that must arrive, use a transactional outbox (see the full template).
 
 ## Send an account email
 
-Emails that carry an Identity code (confirmation, password reset, and anything like them you add, such as an email change) go through ASP.NET Core Identity, not straight through `IEmailSender` ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}})):
+Emails that carry an Identity code (confirmation, password reset, and anything like them you add, such as an email change) get their code from ASP.NET Core Identity, in `IdentityService` ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}})):
 1. **Port:** add a method to `UseCases/Interfaces/IIdentityService.cs`, taking and returning only the application's types (`UserId`, `EmailAddress`, `Result`).
-2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and build the link with `Link(path, query...)`, which starts from `AccountLinks:ClientUrl`. Put the path in `AccountLinkSettings`, next to `ConfirmEmailPath` and `ResetPasswordPath`.
-3. **The email:** send it through `AccountEmailSender` (Identity's `IEmailSender<ApplicationUser>`), adding a method for a new kind of email.
+2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and send an email record carrying it ([Send an email](#send-an-email)) through `IEmailSender`, as `SendPasswordResetAsync` does.
+3. **The link:** its template builds it with `WebAppSettings.LinkWithFragment(path, parameters)`, so the code is in the fragment (`#email=…&code=…`), which browsers never send to a server.
 4. **The endpoints:** a use case and an anonymous endpoint that takes the code back, with the `authentication` rate limit policy ([Limit one endpoint](#limit-one-endpoint)). The endpoint that sends answers the same whether or not the address has an account (202), and the one that takes the code answers a wrong or expired one with a 400 on `code` (`InvalidCodeResult`).
-5. **The page:** a route in `frontend/src/app/features/auth/auth.routes.ts` at the link's path, reading its query parameters as inputs, and a call in `account-service.ts`.
-6. **Tests:** `IdentityServiceEmailFlows` (integration, with the fixture's recording sender) and a functional test per endpoint that follows the link (`factory.EmailSender.LastLinkQueryTo(email)`). Add the anonymous route to `EndpointAuthorization`.
+5. **The page:** a route in `frontend/src/app/features/auth/auth.routes.ts` at the link's path, reading the fragment once with `takeFragmentParams()` (`core/router/fragment-params.ts`), which also clears it from the address, and a call in `account-service.ts`.
+6. **Tests:** `IdentityServiceEmailFlows` (integration, with the fixture's recording sender) and a functional test per endpoint that follows the link (`factory.EmailSender.LastLinkParamsTo(email)`). Add the anonymous route to `EndpointAuthorization`.
 
 Never log the link, the code or the address. The codes are protected with Data Protection keys kept in Postgres, so a link works on every instance and after a restart.
 
@@ -74,10 +86,10 @@ public sealed record UserRegisteredDomainEvent(UserId UserId, UserName Name, Ema
     : DomainEventBase;
 
 // Core/Aggregates/UserAggregate/Handlers/UserRegisteredEventHandler.cs
-public class UserRegisteredEventHandler(ILoggerAdapter<UserRegisteredEventHandler> logger)
+public class UserRegisteredEventHandler(ILogger<UserRegisteredEventHandler> logger)
     : INotificationHandler<UserRegisteredDomainEvent>
 {
-    private readonly ILoggerAdapter<UserRegisteredEventHandler> _logger = logger;
+    private readonly ILogger<UserRegisteredEventHandler> _logger = logger;
 
     public ValueTask Handle(
         UserRegisteredDomainEvent notification,
@@ -90,7 +102,7 @@ public class UserRegisteredEventHandler(ILoggerAdapter<UserRegisteredEventHandle
 }
 ```
 
-`UserRegisteredEventHandlerHandle` (unit tests) covers it. **Handlers live in Core**, next to their aggregate, and use only Core ports (`ILoggerAdapter`, `IEmailSender`); `ConventionTests.DomainEventHandlers_LiveInCore` fails the build otherwise. A reaction that needs a UseCases port belongs in the use case: `RegisterUserHandler` sends the confirmation email itself, because that needs `IIdentityService` (`AuthRegisterPost` checks it arrives). To add a second reaction, add another `INotificationHandler<UserRegisteredDomainEvent>` in Core. A handler must be `public`: Mediator's source generator registers it from the Web project.
+`UserRegisteredEventHandlerHandle` (unit tests) covers it. **Handlers live in Core**, next to their aggregate, and use only Core ports (`IEmailSender`) and `ILogger<T>`; `ConventionTests.DomainEventHandlers_LiveInCore` fails the build otherwise. A reaction that needs a UseCases port belongs in the use case: `RegisterUserHandler` sends the confirmation email itself, because that needs `IIdentityService` (`AuthRegisterPost` checks it arrives). To add a second reaction, add another `INotificationHandler<UserRegisteredDomainEvent>` in Core. A handler must be `public`: Mediator's source generator registers it from the Web project.
 
 **How this works:**
 - **Registration is automatic.** Mediator's source generator finds every handler.
@@ -203,7 +215,7 @@ In Development, migrations apply on startup. In production, run a migration bund
 1. Create the page in `features/<feature>/`, with its HTTP calls in the feature's service.
 2. Add a route in `app.routes.ts` with both guards: `canActivate: [authGuard, permissionGuard(Permission.X)]`. See the `users` route.
 3. Show the link only when it's allowed: in the component, `protected readonly canX = () => this.currentUser.hasPermission(Permission.X);`, then `@if (canX()) { ... }` in the template. See `features/home/home-page.ts`.
-4. Handle a 403 from the API anyway. The guard is a convenience, and the API is what enforces it (see `features/users/users-page.ts`).
+4. Handle a 403 from the API anyway. The guard is a convenience, and the API is what enforces it (see `features/users/pages/user-list-page/user-list-page.ts`).
 
 ## Call the API from a script or an app
 

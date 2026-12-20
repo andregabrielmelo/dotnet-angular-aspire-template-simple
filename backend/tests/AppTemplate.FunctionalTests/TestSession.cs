@@ -106,9 +106,10 @@ public sealed class TestSession
             }
 
             var safe = request.Method == HttpMethod.Get || request.Method == HttpMethod.Head;
+            var token = session.AntiforgeryToken;
             if (
                 !safe
-                && session.AntiforgeryToken is { } token
+                && token is not null
                 && !request.Headers.Contains(AntiforgeryConfigurations.HeaderName)
             )
             {

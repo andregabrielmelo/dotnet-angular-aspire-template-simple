@@ -1,4 +1,4 @@
-using AppTemplate.Web.Endpoints.Authentication;
+using AppTemplate.Web.Endpoints.Authentication.CreateToken;
 
 namespace AppTemplate.FunctionalTests.Auth;
 
@@ -21,7 +21,7 @@ public class AuthTokenPost(CustomWebApplicationFactory<Program> factory)
         var user = await factory.CreateUserAsync();
 
         var response = await PostAsync(
-            user.Email.Value,
+            user.Email.Address,
             CustomWebApplicationFactory<Program>.Password
         );
 
@@ -41,7 +41,7 @@ public class AuthTokenPost(CustomWebApplicationFactory<Program> factory)
     {
         var user = await factory.CreateUserAsync();
 
-        (await PostAsync(user.Email.Value, "wrong-password")).StatusCode.ShouldBe(
+        (await PostAsync(user.Email.Address, "wrong-password")).StatusCode.ShouldBe(
             HttpStatusCode.Unauthorized
         );
     }

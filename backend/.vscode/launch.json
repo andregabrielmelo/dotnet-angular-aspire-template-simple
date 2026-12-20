@@ -6,7 +6,7 @@
             "type": "coreclr",
             "request": "launch",
             "preLaunchTask": "build",
-            "program": "${workspaceFolder}/src/AppTemplate.Web/bin/Debug/net10.0/AppTemplate.Web.dll",
+            "program": "${workspaceFolder}/src/AppTemplate.Web/bin/Debug/net11.0/AppTemplate.Web.dll",
             "args": [],
             "cwd": "${workspaceFolder}/src/AppTemplate.Web",
             "stopAtEntry": false,
