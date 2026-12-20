@@ -5,6 +5,8 @@ namespace AppTemplate.Web.Configurations;
 
 public static class MiddlewareConfigurations
 {
+    private const string OpenApiDocumentPath = "/openapi/{documentName}.json";
+
     public static async Task<IApplicationBuilder> UseAppMiddleware(this WebApplication app)
     {
         // First: the client address and scheme from a known proxy (ForwardedHeadersSettings),
@@ -40,26 +42,27 @@ public static class MiddlewareConfigurations
 
         app.UseFastEndpoints();
 
+        // The API reference is public in every environment (ADR 028): the API serves a public web
+        // app, which already shows every route it calls, and the reference documents them. The
+        // document and Scalar's page are anonymous; calls made from the page still need a session
+        // or a bearer token.
+        app.UseOpenApi(options => options.Path = OpenApiDocumentPath);
+        app.MapScalarApiReference(options =>
+            {
+                options.WithTitle("AppTemplate API");
+                options.WithOpenApiRoutePattern(OpenApiDocumentPath);
+            })
+            .AllowAnonymous(); // a browser page, open before signing in
+
+        // Swagger UI too, in Development only: one reference page in production.
         if (app.Environment.IsDevelopment())
         {
-            app.UseSwaggerGen(
-                options =>
-                {
-                    options.Path = "/openapi/{documentName}.json";
-                },
-                settings =>
-                {
-                    settings.Path = "/swagger";
-                    settings.DocumentPath = "/openapi/{documentName}.json";
-                }
-            );
-
-            app.MapScalarApiReference(options =>
-                {
-                    options.WithTitle("AppTemplate API");
-                    options.WithOpenApiRoutePattern("/openapi/{documentName}.json");
-                })
-                .AllowAnonymous(); // a browser page, open before signing in
+            app.UseSwaggerUi(settings =>
+            {
+                settings.ConfigureDefaults();
+                settings.Path = "/swagger";
+                settings.DocumentPath = OpenApiDocumentPath;
+            });
         }
 
         return app;
