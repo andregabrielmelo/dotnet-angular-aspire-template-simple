@@ -1,9 +1,7 @@
 using AppTemplate.Core.Aggregates.UserAggregate;
-using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Users.Register;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -65,14 +63,14 @@ public class RegisterEndpoint(IMediator mediator)
     )
     {
         var result = await mediator.Send(
-            new RegisterUserCommand(
-                UserName.From(request.Name),
-                new EmailAddress(request.Email),
-                request.Password
-            ),
+            new RegisterUserCommand(UserName.From(request.Name), request.Email, request.Password),
             cancellationToken
         );
-        return result.IsSuccess ? TypedResults.Created("/users/me") : result.ToProblem();
+        return result switch
+        {
+            UserId => TypedResults.Created("/users/me"),
+            Error error => error.ToProblem(),
+        };
     }
 }
 

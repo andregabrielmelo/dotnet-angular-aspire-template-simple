@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure;
 using AppTemplate.Infrastructure.Identity;
-using AppTemplate.Infrastructure.Logging;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -51,10 +50,7 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Configuration["ConnectionStrings:apptemplate"] = connectionString;
         builder.Services.AddLogging();
-        builder.AddInfrastructureServices(
-            builder.Configuration,
-            new LoggerAdapter<BaseEfRepoTestFixture>(NullLoggerFactory.Instance)
-        );
+        builder.AddInfrastructureServices(builder.Configuration, NullLogger.Instance);
 
         var services = builder.Services;
         services.Replace(ServiceDescriptor.Scoped(_ => Substitute.For<IDomainEventDispatcher>()));
@@ -97,7 +93,8 @@ public abstract class BaseEfRepoTestFixture(PostgresDatabaseFixture database)
 
     protected static User NewUser() => User.Create(UserName.From("Ada Lovelace"));
 
-    protected static EmailAddress NewEmail() => new($"user-{Guid.NewGuid():N}@example.com");
+    protected static EmailAddress NewEmail() =>
+        EmailAddress.Create($"user-{Guid.NewGuid():N}@example.com");
 
     /// <summary>
     /// Confirms the account's email directly, as the development seed does, without a code or

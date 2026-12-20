@@ -28,11 +28,11 @@ public class SeedDataInitialize(PostgresDatabaseFixture database) : BaseEfRepoTe
             await Services
                 .GetRequiredService<IIdentityService>()
                 .CheckPasswordAsync(
-                    new EmailAddress(SeedData.AdminEmail),
+                    EmailAddress.Create(SeedData.AdminEmail),
                     SeedData.AdminPassword,
                     cancellationToken
                 )
-        ).IsSuccess.ShouldBeTrue();
+        ).ShouldSucceed();
 
         (await userManager.GetUsersInRoleAsync(Role.Member.Name)).Count.ShouldBe(
             SeedData.NumberOfSeedUsers

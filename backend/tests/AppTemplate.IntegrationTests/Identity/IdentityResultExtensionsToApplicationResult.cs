@@ -1,64 +1,74 @@
 using AppTemplate.Infrastructure.Identity;
-using Ardalis.Result;
+using AppTemplate.UseCases.Authentication;
+using AppTemplate.UseCases.Users;
 using Microsoft.AspNetCore.Identity;
 
 namespace AppTemplate.IntegrationTests.Identity;
 
 /// <summary>
-/// The refusals a client can act on become 409 or 400 results; anything else stays a generic
-/// error. No database involved.
+/// Identity's refusals a client can act on become semantic errors (409, or an
+/// <see cref="AccountErrors"/> error); anything else is <see cref="AccountErrors.IdentityFailed"/>,
+/// a generic 500. No database involved.
 /// </summary>
 public class IdentityResultExtensionsToApplicationResult
 {
     private static readonly IdentityErrorDescriber Describer = new();
 
     private static Result Map(params IdentityError[] errors) =>
-        IdentityResult.Failed(errors).ToApplicationResult(passwordField: "newPassword");
+        IdentityResult.Failed(errors).ToApplicationResult();
 
     [Fact]
     public void IsSuccessForASuccess()
     {
-        IdentityResult.Success.ToApplicationResult("newPassword").IsSuccess.ShouldBeTrue();
+        IdentityResult.Success.ToApplicationResult().ShouldSucceed();
     }
 
     [Fact]
     public void IsConflictForATakenEmail()
     {
         Map(Describer.DuplicateEmail("ada@example.com"), Describer.DuplicateUserName("ada"))
-            .Status.ShouldBe(ResultStatus.Conflict);
+            .ShouldFailWith(UserErrors.EmailNotUnique);
     }
 
     [Fact]
-    public void IsTheInvalidCodeResultForAWrongCode()
+    public void IsInvalidCodeForAWrongCode()
     {
-        Map(Describer.InvalidToken()).ShouldBe(IdentityErrors.InvalidCodeResult);
+        Map(Describer.InvalidToken()).ShouldFailWith(AccountErrors.InvalidCode);
     }
 
     [Fact]
-    public void IsInvalidOnCurrentPasswordForAWrongOne()
+    public void IsCurrentPasswordIncorrectForAWrongOne()
     {
-        var result = Map(Describer.PasswordMismatch());
-
-        result.Status.ShouldBe(ResultStatus.Invalid);
-        result.ValidationErrors.Single().Identifier.ShouldBe("currentPassword");
+        Map(Describer.PasswordMismatch()).ShouldFailWith(AccountErrors.CurrentPasswordIncorrect);
     }
 
     [Fact]
-    public void IsInvalidOnThePasswordFieldForARefusedPassword()
+    public void IsPasswordRejectedWithEachRulesDescriptionForARefusedPassword()
     {
-        var result = Map(Describer.PasswordTooShort(8), Describer.PasswordRequiresDigit());
+        var tooShort = Describer.PasswordTooShort(8);
+        var noDigit = Describer.PasswordRequiresDigit();
 
-        result.Status.ShouldBe(ResultStatus.Invalid);
-        result
-            .ValidationErrors.Select(error => error.Identifier)
-            .ShouldAllBe(id => id == "newPassword");
-        result.ValidationErrors.Count().ShouldBe(2);
+        var result = Map(tooShort, noDigit);
+
+        result.ShouldFailWith(
+            AccountErrors.PasswordRejected([tooShort.Description, noDigit.Description])
+        );
     }
 
     [Fact]
-    public void StaysAnErrorForAnythingElse()
+    public void IsIdentityFailedForAnythingElse()
     {
         Map(Describer.DefaultError(), Describer.PasswordTooShort(8))
-            .Status.ShouldBe(ResultStatus.Error);
+            .ShouldFailWith(ErrorType.Unexpected)
+            .Description.ShouldContain(Describer.DefaultError().Description);
+        Map(Describer.InvalidUserName("a b"))
+            .ShouldFailWith(ErrorType.Unexpected)
+            .Description.ShouldContain(Describer.InvalidUserName("a b").Description);
+    }
+
+    [Fact]
+    public void ToErrorRefusesASuccess()
+    {
+        Should.Throw<InvalidOperationException>(() => IdentityResult.Success.ToError());
     }
 }

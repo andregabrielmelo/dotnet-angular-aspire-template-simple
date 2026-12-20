@@ -1,7 +1,7 @@
-﻿using AppTemplate.UseCases.Authorization;
+﻿using AppTemplate.UseCases.Authentication;
+using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Interfaces;
 using AppTemplate.UseCases.Users.GetCurrent;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Users;
 
@@ -52,17 +52,18 @@ public class MeEndpoint(IMediator mediator, ICurrentUser currentUser)
         CancellationToken cancellationToken
     )
     {
-        if (currentUser.Id is not { } userId)
+        if (currentUser.Id is null)
         {
-            return Result.Unauthorized().ToProblem();
+            return AuthenticationErrors.NotSignedIn.ToProblem();
         }
+        var userId = currentUser.Id.Value;
 
         var result = await mediator.Send(new GetCurrentUserQuery(userId), cancellationToken);
 
         return result.ToOkResult(user => new CurrentUserResponse(
             user.Id.Value,
             user.Name.Value,
-            user.Email.Value,
+            user.Email.Address,
             currentUser.Permissions.Order(StringComparer.Ordinal).ToList()
         ));
     }

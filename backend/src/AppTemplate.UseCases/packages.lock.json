@@ -2,12 +2,6 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
-      "Ardalis.Result": {
-        "type": "Direct",
-        "requested": "[10.1.0, )",
-        "resolved": "10.1.0",
-        "contentHash": "+WgsXh+JRm0d8BZPlBUc5w0+FTda4vbWRa/IF2q4zDoRsU5BXr8w4rTbYEklZIMNgQQZTcNouR/QfBV5I/4XYQ=="
-      },
       "Ardalis.SmartEnum": {
         "type": "Direct",
         "requested": "[9.0.0, )",
@@ -23,32 +17,25 @@
           "Microsoft.Extensions.Caching.Memory": "11.0.1"
         }
       },
+      "Redakas.Results": {
+        "type": "Direct",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "IED8UhNkcDRrRwXuIHTak2BlIObZg0RQhvwb97laknp4cceyN5jxnLOhFBONQM1V2OWFRR0X1ryIJoTz6w7qIQ=="
+      },
       "Microsoft.Extensions.Caching.Memory": {
         "type": "Transitive",
         "resolved": "11.0.1",
         "contentHash": "l0+sfyZZaxfG4W+2Sg7czwF0tui9FWGGh9/PtCfS3drwZS6AOWGaD2ryykclNgf81sAxrB6lWr3/lefPcV3Mgw=="
       },
-      "Microsoft.Extensions.DependencyInjection": {
-        "type": "Transitive",
-        "resolved": "11.0.1",
-        "contentHash": "jP60yZEsYAVbGHSGHF8oi/QBdDo+X1D0iH21/19Wv5BcUxhCILwjNS3qMAn+IDLiAceN9wXCvBx1VWUaT6Z4YQ=="
-      },
       "apptemplate.core": {
-        "type": "Project",
-        "dependencies": {
-          "AppTemplate.SharedKernel": "[1.0.0, )",
-          "Ardalis.GuardClauses": "[6.0.0, )",
-          "Ardalis.Result": "[10.1.0, )",
-          "Vogen": "[8.0.7, )"
-        }
-      },
-      "apptemplate.sharedkernel": {
         "type": "Project",
         "dependencies": {
           "Ardalis.GuardClauses": "[6.0.0, )",
           "Ardalis.Specification": "[10.0.0, )",
           "Mediator.Abstractions": "[3.0.2, )",
-          "Microsoft.Extensions.Logging": "[11.0.1, )"
+          "Redakas.SharedKernel": "[2.2.0, )",
+          "Vogen": "[8.0.7, )"
         }
       },
       "Ardalis.GuardClauses": {
@@ -69,13 +56,14 @@
         "resolved": "3.0.2",
         "contentHash": "TytjnyN8gLObZBxkM7HHPFJF3LHtk6Y8mHW56ONuXRuVEK6Fmed3f0z79H9TpmoZQP2zQAIS4/0O9R2w0v02qw=="
       },
-      "Microsoft.Extensions.Logging": {
+      "Redakas.SharedKernel": {
         "type": "CentralTransitive",
-        "requested": "[11.0.1, )",
-        "resolved": "11.0.1",
-        "contentHash": "nhyQtnOfPUumnAzPRRHLUFh9IbKMdjpFnJNVxwTA3k8Z8jgMMb7eUGPNyQgwDwMop+UQUPyuo1D7au4hZYqrPQ==",
+        "requested": "[2.2.0, )",
+        "resolved": "2.2.0",
+        "contentHash": "hPdZyNthErfcZ6TwL92EeTOJQywmjIf0YVeI/Ug4nAAWtwB8XDfPzY1b2Cc+9fSlwncV3rv4ZVj+oK8x3aHhKg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection": "11.0.1"
+          "Ardalis.Specification": "10.0.0",
+          "Mediator.Abstractions": "3.0.2"
         }
       },
       "Vogen": {

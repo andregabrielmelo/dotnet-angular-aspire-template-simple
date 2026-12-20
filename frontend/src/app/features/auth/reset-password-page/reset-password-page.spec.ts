@@ -48,6 +48,24 @@ describe('ResetPasswordPage', () => {
     expect(text()).toContain('Send a new link');
   });
 
+  it('offers a new link for a 400 without field errors', () => {
+    const { submit, text } = setup(
+      vi.fn().mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { detail: 'The link is invalid or has expired. Ask for a new one.' },
+            }),
+        ),
+      ),
+    );
+
+    submit('a new passphrase');
+
+    expect(text()).toContain('Send a new link');
+  });
+
   it('shows a rejected password next to its field', () => {
     const { submit, text } = setup(
       vi.fn().mockReturnValue(badRequest({ newPassword: ['Passwords must be at least 8.'] })),

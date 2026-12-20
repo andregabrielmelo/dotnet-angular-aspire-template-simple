@@ -1,3 +1,4 @@
+using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authentication.ChangePassword;
 using AppTemplate.UseCases.Interfaces;
 
@@ -28,11 +29,11 @@ public class ChangePasswordHandlerHandle
     [Fact]
     public async Task KeepsThisSessionSignedIn()
     {
-        ChangeReturns(Result.Success());
+        ChangeReturns(Result.Success);
 
         var result = await Change();
 
-        result.IsSuccess.ShouldBeTrue();
+        result.ShouldSucceed();
         await _identity
             .Received(1)
             .RefreshSignInAsync(UserId.From(1), Arg.Any<CancellationToken>());
@@ -41,22 +42,24 @@ public class ChangePasswordHandlerHandle
     [Fact]
     public async Task PassesOnAWrongCurrentPasswordWithoutRefreshingTheSession()
     {
-        ChangeReturns(
-            Result.Invalid(
-                new ValidationError
-                {
-                    Identifier = "currentPassword",
-                    ErrorMessage = "Incorrect password.",
-                }
-            )
-        );
+        ChangeReturns(AccountErrors.CurrentPasswordIncorrect);
 
         var result = await Change();
 
-        result.Status.ShouldBe(ResultStatus.Invalid);
-        result.ValidationErrors.Single().Identifier.ShouldBe("currentPassword");
+        result.ShouldFailWith(AccountErrors.CurrentPasswordIncorrect);
         await _identity
             .DidNotReceiveWithAnyArgs()
             .RefreshSignInAsync(UserId.From(1), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task PassesOnARefusedNewPasswordWithEveryReason()
+    {
+        ChangeReturns(AccountErrors.PasswordRejected(["Too short.", "Needs a digit."]));
+
+        var result = await Change();
+
+        var error = result.ShouldFailWith(ErrorType.Invalid);
+        error.Description.ShouldBe("Too short. Needs a digit.");
     }
 }

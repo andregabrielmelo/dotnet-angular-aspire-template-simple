@@ -1,4 +1,4 @@
-using AppTemplate.UseCases.Interfaces;
+using AppTemplate.Core.ValueObjects;
 
 namespace AppTemplate.UseCases.Authentication.Login;
 
@@ -12,22 +12,20 @@ public class LoginHandler(IIdentityService identity) : ICommandHandler<LoginComm
 {
     public async ValueTask<Result> Handle(LoginCommand command, CancellationToken cancellationToken)
     {
-        var account = await identity.CheckPasswordAsync(
-            command.Email,
-            command.Password,
-            cancellationToken
-        );
-        if (account.Status == ResultStatus.Forbidden)
+        if (!EmailAddress.TryCreate(command.Email, out var email))
         {
-            return Result.Forbidden([.. account.Errors]);
+            return AccountErrors.InvalidEmail;
         }
 
+        var account = await identity.CheckPasswordAsync(email, command.Password, cancellationToken);
+        // A wrong password, an unknown email or a locked-out account is AccountErrors.WrongCredentials,
+        // and an unconfirmed email AccountErrors.EmailNotConfirmed.
         if (!account.IsSuccess)
         {
-            return Result.Unauthorized();
+            return account.Error;
         }
 
-        await identity.SignInAsync(account.Value.Id, cancellationToken);
-        return Result.Success();
+        await identity.SignInAsync(account.GetValue().Id, cancellationToken);
+        return Result.Success;
     }
 }

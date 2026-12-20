@@ -25,6 +25,25 @@ public class AuthRegisterPost(CustomWebApplicationFactory<Program> factory)
     }
 
     [Fact]
+    public async Task CreatesTheAccountWhenTheConfirmationEmailFails()
+    {
+        var email = NewEmail();
+        var session = new TestSession(factory);
+        factory.EmailSender.FailWith = new InvalidOperationException("SMTP down");
+        try
+        {
+            (await session.RegisterAsync(email)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
+        finally
+        {
+            factory.EmailSender.FailWith = null;
+        }
+
+        // The account exists, unconfirmed: the right password is refused as unconfirmed.
+        (await session.LoginAsync(email)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task TheAccountCanSignInOnlyOnceItsEmailIsConfirmed()
     {
         var email = NewEmail();
@@ -51,6 +70,21 @@ public class AuthRegisterPost(CustomWebApplicationFactory<Program> factory)
         (await session.LoginAsync(email)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var me = await session.Client.GetAndDeserializeAsync<UserMe.MeBody>("/users/me");
         me.Email.ShouldBe(email);
+    }
+
+    [Fact]
+    public async Task SendsToTheEmailAsTypedAndSignsInWithAnyCase()
+    {
+        var name = $"Ada.Lovelace-{Guid.NewGuid():N}";
+        var email = $"{name}@example.com";
+
+        await new TestSession(factory).RegisterAsync($"{name}@Example.COM");
+
+        factory.EmailSender.Sent.ShouldContain(sent => sent.To == email);
+        // The right password on an unconfirmed account is a 403, so the account was found.
+        (await new TestSession(factory).LoginAsync(email.ToUpperInvariant())).StatusCode.ShouldBe(
+            HttpStatusCode.Forbidden
+        );
     }
 
     [Fact]

@@ -16,6 +16,6 @@ public class ListUsersHandler(IListUsersQueryService query)
             cancellationToken
         );
 
-        return Result.Success(result);
+        return result;
     }
 }

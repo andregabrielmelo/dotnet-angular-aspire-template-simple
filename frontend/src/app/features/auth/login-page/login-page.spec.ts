@@ -119,6 +119,23 @@ describe('LoginPage', () => {
     expect(text()).toContain('Email must be a valid email address');
   });
 
+  it("shows the API's message for a 400 without field errors", () => {
+    const { fixture, page, authService, text } = setup();
+    failLogin(
+      authService,
+      new HttpErrorResponse({
+        status: 400,
+        error: { detail: 'The email address is invalid.' },
+      }),
+    );
+    page.form.setValue({ email: 'ada@example.com', password: 'secret' });
+
+    page.submit();
+    fixture.detectChanges();
+
+    expect(text()).toContain('The email address is invalid.');
+  });
+
   it('links to registration, keeping returnUrl', () => {
     const { element } = setup();
 

@@ -1,7 +1,6 @@
 ﻿using AppTemplate.UseCases;
 using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.List;
-using Microsoft.EntityFrameworkCore;
 
 namespace AppTemplate.Infrastructure.Data.Queries;
 

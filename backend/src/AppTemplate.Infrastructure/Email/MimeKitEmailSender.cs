@@ -1,18 +1,19 @@
-﻿using AppTemplate.Core.Interfaces;
+using AppTemplate.Core.Interfaces;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
 namespace AppTemplate.Infrastructure.Email;
 
 public sealed class MimeKitEmailSender(
-    ILoggerAdapter<MimeKitEmailSender> logger,
+    ILogger<MimeKitEmailSender> logger,
     IOptions<MailserverConfiguration> mailserverOptions
 ) : IEmailSender
 {
-    private readonly ILoggerAdapter<MimeKitEmailSender> _logger = logger;
+    private readonly ILogger<MimeKitEmailSender> _logger = logger;
     private readonly MailserverConfiguration _mailserver = mailserverOptions.Value;
 
     public async Task SendAsync(

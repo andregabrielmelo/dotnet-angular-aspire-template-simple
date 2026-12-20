@@ -1,14 +1,12 @@
 using AppTemplate.Core.Aggregates.UserAggregate.Events;
 using AppTemplate.Core.Aggregates.UserAggregate.Handlers;
-using AppTemplate.Core.Interfaces;
+using Microsoft.Extensions.Logging.Testing;
 
 namespace AppTemplate.UnitTests.Core.UserAggregate;
 
 public class UserNameUpdatedEventHandlerHandle
 {
-    private readonly ILoggerAdapter<UserNameUpdatedEventHandler> _logger = Substitute.For<
-        ILoggerAdapter<UserNameUpdatedEventHandler>
-    >();
+    private readonly FakeLogger<UserNameUpdatedEventHandler> _logger = new();
 
     [Fact]
     public async Task LogsTheUsersIdButNotTheirName()
@@ -20,11 +18,8 @@ public class UserNameUpdatedEventHandlerHandle
             TestContext.Current.CancellationToken
         );
 
-        _logger
-            .Received(1)
-            .LogInformation(
-                "User {UserId}'s name was updated",
-                Arg.Is<object?[]>(args => args.SequenceEqual(new object?[] { UserId.From(5) }))
-            );
+        var record = _logger.Collector.GetSnapshot().ShouldHaveSingleItem();
+        record.Message.ShouldBe("User 5's name was updated");
+        record.Message.ShouldNotContain("Grace Hopper");
     }
 }

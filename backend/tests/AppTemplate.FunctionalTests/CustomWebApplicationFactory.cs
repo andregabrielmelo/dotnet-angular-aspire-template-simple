@@ -90,7 +90,7 @@ public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<TProg
     public async Task<TestUser> CreateUserAsync(Role? role = null, string? email = null)
     {
         using var scope = Services.CreateScope();
-        var address = new EmailAddress(email ?? $"user-{Guid.NewGuid():N}@example.com");
+        var address = EmailAddress.Create(email ?? $"user-{Guid.NewGuid():N}@example.com");
         var name = UserName.From("Ada Lovelace");
         var identity = scope.ServiceProvider.GetRequiredService<IIdentityService>();
         var created = await identity.CreateUserAsync(
@@ -99,25 +99,21 @@ public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<TProg
             Password,
             CancellationToken.None
         );
-        created.IsSuccess.ShouldBeTrue(string.Join("; ", created.Errors));
+        var userId = created.ShouldSucceed();
         (
-            await identity.AddToRolesAsync(
-                created.Value,
-                [role ?? Role.Member],
-                CancellationToken.None
-            )
-        ).IsSuccess.ShouldBeTrue();
+            await identity.AddToRolesAsync(userId, [role ?? Role.Member], CancellationToken.None)
+        ).ShouldSucceed();
         // Confirmed directly, as the development seed does: no code, no email.
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
         var account = await userManager.Users.SingleAsync(candidate =>
-            candidate.ProfileId == created.Value
+            candidate.ProfileId == userId
         );
         account.EmailConfirmed = true;
         (await userManager.UpdateAsync(account)).Succeeded.ShouldBeTrue();
         await scope
             .ServiceProvider.GetRequiredService<HybridCache>()
             .RemoveByTagAsync(CacheTags.UserList, CancellationToken.None);
-        return new TestUser(created.Value, name, address);
+        return new TestUser(userId, name, address);
     }
 
     /// <summary>Gives the user's account another role, as an administrator would.</summary>
@@ -145,7 +141,7 @@ public static class CustomWebApplicationFactoryExtensions
     {
         var user = await factory.CreateUserAsync(role);
         var session = new TestSession(factory);
-        (await session.LoginAsync(user.Email.Value)).EnsureSuccessStatusCode();
+        (await session.LoginAsync(user.Email.Address)).EnsureSuccessStatusCode();
         return (user, session);
     }
 }

@@ -35,6 +35,9 @@ public static class MiddlewareConfigurations
             .UseSessionAntiforgery()
             .UseAuthorization();
 
+        // A business rule an aggregate refused is 409 (ADR 022), not a 500.
+        app.UseMiddleware<DomainExceptionMiddleware>();
+
         app.UseFastEndpoints();
 
         if (app.Environment.IsDevelopment())

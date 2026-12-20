@@ -2,7 +2,6 @@
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.List;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Users;
 
@@ -81,11 +80,11 @@ public class ListEndpoint(IMediator mediator)
         );
         if (!result.IsSuccess)
         {
-            await Send.ResultAsync(result.ToProblem());
+            await Send.ResultAsync(result.Error.ToProblem());
             return;
         }
 
-        var pagedResult = result.Value;
+        var pagedResult = result.GetValue();
 
         HttpContext.AddPaginationLinks(
             pagedResult.Page,

@@ -1,11 +1,14 @@
-using AppTemplate.Core.Aggregates.UserAggregate.Errors;
 using AppTemplate.Core.Aggregates.UserAggregate.Events;
+using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Caching;
 using AppTemplate.UseCases.Interfaces;
+using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.Register;
 using Mediator;
 using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute.ExceptionExtensions;
 
 namespace AppTemplate.UnitTests.UseCases.Users;
 
@@ -17,11 +20,11 @@ public class RegisterUserHandlerHandle
 
     private static readonly RegisterUserCommand Command = new(
         TestUsers.Name,
-        TestUsers.Email,
+        TestUsers.Email.Address,
         "secret-password"
     );
 
-    public RegisterUserHandlerHandle() => RoleAdditionReturns(Result.Success());
+    public RegisterUserHandlerHandle() => RoleAdditionReturns(Result.Success);
 
     private void RoleAdditionReturns(Result result) =>
         _identity
@@ -38,9 +41,14 @@ public class RegisterUserHandlerHandle
             )
             .Returns(result);
 
-    private Task<Result<UserId>> Register() =>
-        new RegisterUserHandler(_identity, _mediator, _cache)
-            .Handle(Command, TestContext.Current.CancellationToken)
+    private Task<Result<UserId>> Register(RegisterUserCommand? command = null) =>
+        new RegisterUserHandler(
+            _identity,
+            _mediator,
+            _cache,
+            NullLogger<RegisterUserHandler>.Instance
+        )
+            .Handle(command ?? Command, TestContext.Current.CancellationToken)
             .AsTask();
 
     [Fact]
@@ -50,8 +58,7 @@ public class RegisterUserHandlerHandle
 
         var result = await Register();
 
-        result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBe(UserId.From(5));
+        result.ShouldSucceed().ShouldBe(UserId.From(5));
     }
 
     [Fact]
@@ -90,6 +97,35 @@ public class RegisterUserHandlerHandle
     }
 
     [Fact]
+    public async Task CreatesNoAccountGivenAnInvalidEmail()
+    {
+        var result = await Register(Command with { Email = "ada@localhost" });
+
+        result.ShouldFailWith(AccountErrors.InvalidEmail);
+        await _identity
+            .DidNotReceiveWithAnyArgs()
+            .CreateUserAsync(
+                TestUsers.Name,
+                default!,
+                default!,
+                TestContext.Current.CancellationToken
+            );
+    }
+
+    [Fact]
+    public async Task SucceedsWhenTheConfirmationEmailFails()
+    {
+        CreationReturns(UserId.From(5));
+        _identity
+            .SendEmailConfirmationAsync(UserId.From(5), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("SMTP down"));
+
+        var result = await Register();
+
+        result.ShouldSucceed();
+    }
+
+    [Fact]
     public async Task AddsTheNewAccountToMember()
     {
         CreationReturns(UserId.From(5));
@@ -109,11 +145,11 @@ public class RegisterUserHandlerHandle
     public async Task PassesOnAFailedRoleAdditionAndSendsAndPublishesNothing()
     {
         CreationReturns(UserId.From(5));
-        RoleAdditionReturns(Result.Error());
+        RoleAdditionReturns(AccountErrors.IdentityFailed(["Role refused."]));
 
         var result = await Register();
 
-        result.Status.ShouldBe(ResultStatus.Error);
+        result.ShouldFailWith(ErrorType.Unexpected);
         await _identity
             .DidNotReceiveWithAnyArgs()
             .SendEmailConfirmationAsync(UserId.From(1), CancellationToken.None);
@@ -123,13 +159,24 @@ public class RegisterUserHandlerHandle
     }
 
     [Fact]
+    public async Task PassesOnARefusedPassword()
+    {
+        var rejected = AccountErrors.PasswordRejected(["Too short."]);
+        CreationReturns(rejected);
+
+        var result = await Register();
+
+        result.ShouldFailWith(rejected);
+    }
+
+    [Fact]
     public async Task PassesOnAConflictAndSendsAndPublishesNothing()
     {
         CreationReturns(UserErrors.EmailNotUnique);
 
         var result = await Register();
 
-        result.Status.ShouldBe(ResultStatus.Conflict);
+        result.ShouldFailWith(ErrorType.Conflict);
         await _identity
             .DidNotReceiveWithAnyArgs()
             .AddToRolesAsync(UserId.From(1), [], CancellationToken.None);

@@ -1,4 +1,3 @@
-using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Caching;
 
 namespace AppTemplate.UseCases.Users.Get;

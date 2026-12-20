@@ -279,6 +279,30 @@ public record ProjectDto(ProjectId Id, ProjectName Name, DateTimeOffset CreatedA
 }
 ```
 
+### The errors
+
+The failures the handlers return are ready-made values at the top of the feature's folder, one readable sentence each: its `detail` is what the client shows ([ADR 021]({{< relref "architecture-decisions/adr-021-results-as-union-types" >}})).
+
+```csharp
+// ProjectErrors.cs
+namespace AppTemplate.UseCases.Projects;
+
+public static class ProjectErrors
+{
+    public static readonly Error NotFound = Result.NotFound("This project doesn't exist.");
+
+    /// <summary>Reading someone else's project without <c>projects:read</c>.</summary>
+    public static readonly Error CannotReadOthers = Result.Forbidden(
+        "You don't have permission to see this project."
+    );
+
+    /// <summary>Renaming or deleting someone else's project.</summary>
+    public static readonly Error CannotChangeOthers = Result.Forbidden(
+        "Only the project's owner can change it."
+    );
+}
+```
+
 ### Create: a command
 
 ```csharp
@@ -293,7 +317,7 @@ public record CreateProjectCommand(ProjectName Name) : ICommand<Result<ProjectDt
 ```csharp
 // Create/CreateProjectHandler.cs
 using AppTemplate.Core.Aggregates.ProjectAggregate;
-using AppTemplate.UseCases.Authorization;
+using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.UseCases.Projects.Create;
 
@@ -307,7 +331,7 @@ public class CreateProjectHandler(IRepository<Project> repository, ICurrentUser 
     )
     {
         if (currentUser.Id is not { } owner)
-            return Result<ProjectDto>.Unauthorized();
+            return AuthenticationErrors.NotSignedIn;
 
         var project = await repository.AddAsync(
             Project.Create(owner, command.Name),
@@ -358,20 +382,20 @@ public class GetProjectHandler(IRepository<Project> repository, ICurrentUser cur
             cancellationToken
         );
         if (project is null)
-            return Result<ProjectDto>.NotFound();
+            return ProjectErrors.NotFound;
 
         if (
             !project.IsOwnedBy(currentUser.Id)
             && !currentUser.HasPermission(Permission.ProjectsRead)
         )
-            return Result<ProjectDto>.Forbidden();
+            return ProjectErrors.CannotReadOthers;
 
         return ProjectDto.FromEntity(project);
     }
 }
 ```
 
-Returning `Forbidden` tells a stranger that the project exists. When that matters, return `NotFound()` for other people's resources instead.
+Returning `Forbidden` tells a stranger that the project exists. When that matters, return `ProjectErrors.NotFound` for other people's resources instead.
 
 ### List: a paged query through a query service
 
@@ -407,7 +431,7 @@ public record ListProjectsQuery(int Page = 1, int PerPage = PaginationConstants.
 
 ```csharp
 // List/ListProjectsHandler.cs
-using AppTemplate.UseCases.Authorization;
+using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.UseCases.Projects.List;
 
@@ -422,7 +446,7 @@ public class ListProjectsHandler(IListProjectsQueryService query, ICurrentUser c
     )
     {
         if (currentUser.Id is not { } owner)
-            return Result<PagedResult<ProjectDto>>.Unauthorized();
+            return AuthenticationErrors.NotSignedIn;
 
         return await _query.ListAsync(owner, request.Page, request.PerPage, cancellationToken);
     }
@@ -461,10 +485,10 @@ public class RenameProjectHandler(IRepository<Project> repository, ICurrentUser 
     {
         var project = await repository.GetByIdAsync(command.ProjectId, cancellationToken);
         if (project is null)
-            return Result<ProjectDto>.NotFound();
+            return ProjectErrors.NotFound;
 
         if (!project.IsOwnedBy(currentUser.Id))
-            return Result<ProjectDto>.Forbidden();
+            return ProjectErrors.CannotChangeOthers;
 
         project.Rename(command.Name);
         await repository.UpdateAsync(project, cancellationToken);
@@ -474,9 +498,9 @@ public class RenameProjectHandler(IRepository<Project> repository, ICurrentUser 
 }
 ```
 
-`DeleteProjectCommand(ProjectId ProjectId) : ICommand<Result>` and its handler follow the same shape: load with `GetByIdAsync`, return `NotFound` or `Forbidden`, then `DeleteAsync` and `Result.Success()`.
+`DeleteProjectCommand(ProjectId ProjectId) : ICommand<Result>` and its handler follow the same shape: load with `GetByIdAsync`, return `ProjectErrors.NotFound` or `ProjectErrors.CannotChangeOthers`, then `DeleteAsync` and `Result.Success`.
 
-Handlers never touch HTTP, EF Core or the `DbContext`. They return a `Result` for every expected outcome and throw only for the unexpected.
+Handlers never touch HTTP, EF Core or the `DbContext`. They return a result for every expected outcome, one of the feature's ready-made errors for a failure, and throw only for the unexpected. An aggregate refusing one of its rules throws a `DomainException`, which Web answers with 409 ([ADR 022]({{< relref "architecture-decisions/adr-022-aggregates-throw-domain-exceptions" >}})).
 
 ## 5. A new permission
 
@@ -705,7 +729,7 @@ public sealed class ListProjectsValidator : Validator<ListProjectsRequest>
 }
 ```
 
-In Web, write `UseCases.PagedResult<T>` in full: `Ardalis.Result` has a `PagedResult<T>` too, and both namespaces are global usings there, so the short name doesn't compile. The users list also adds a `Link` header with first, previous, next and last URLs; copy `AddLinkHeader` from `Web/Endpoints/Users/ListEndpoint.cs` if your clients want it.
+The users list also adds a `Link` header with first, previous, next and last URLs; copy `AddLinkHeader` from `Web/Endpoints/Users/ListEndpoint.cs` if your clients want it.
 
 ## 7. Update the API contract
 
@@ -910,7 +934,7 @@ public async Task ReturnsForbiddenForSomeoneElseAndChangesNothing()
 
     var result = await Handle();
 
-    result.Status.ShouldBe(ResultStatus.Forbidden);
+    result.ShouldFailWith(ProjectErrors.CannotChangeOthers);
     _project.Name.Value.ShouldBe("Website");
     await _repository
         .DidNotReceive()
@@ -918,7 +942,7 @@ public async Task ReturnsForbiddenForSomeoneElseAndChangesNothing()
 }
 ```
 
-Cover each `Result` a handler can return: success, `NotFound`, `Forbidden`, and the permission that overrides ownership. In a test namespace such as `AppTemplate.UnitTests.UseCases.Projects`, add `using AppTemplate.UseCases.Projects;` rather than writing `UseCases.Projects.ProjectDto`, which resolves against the test namespace.
+Cover each result a handler can return (`ShouldSucceed()` and `ShouldFailWith(...)` come from `backend/tests/Shared/ResultAssertions.cs`): success, `NotFound`, `Forbidden`, and the permission that overrides ownership. In a test namespace such as `AppTemplate.UnitTests.UseCases.Projects`, add `using AppTemplate.UseCases.Projects;` rather than writing `UseCases.Projects.ProjectDto`, which resolves against the test namespace.
 
 **Integration tests** (`backend/tests/AppTemplate.IntegrationTests/Data/`) are only needed for persistence behavior of your own, such as a new unique index or a raw-SQL query service; mirror `EmailUniqueIndex` and `ListUsersQueryServiceList`. `MigrationDrift` already covers the new migration.
 

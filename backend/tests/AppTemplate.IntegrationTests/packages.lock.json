@@ -666,9 +666,10 @@
       "apptemplate.core": {
         "type": "Project",
         "dependencies": {
-          "AppTemplate.SharedKernel": "[1.0.0, )",
           "Ardalis.GuardClauses": "[6.0.0, )",
-          "Ardalis.Result": "[10.1.0, )",
+          "Ardalis.Specification": "[10.0.0, )",
+          "Mediator.Abstractions": "[3.0.2, )",
+          "Redakas.SharedKernel": "[2.2.0, )",
           "Vogen": "[8.0.7, )"
         }
       },
@@ -693,22 +694,13 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )"
         }
       },
-      "apptemplate.sharedkernel": {
-        "type": "Project",
-        "dependencies": {
-          "Ardalis.GuardClauses": "[6.0.0, )",
-          "Ardalis.Specification": "[10.0.0, )",
-          "Mediator.Abstractions": "[3.0.2, )",
-          "Microsoft.Extensions.Logging": "[11.0.1, )"
-        }
-      },
       "apptemplate.usecases": {
         "type": "Project",
         "dependencies": {
           "AppTemplate.Core": "[1.0.0, )",
-          "Ardalis.Result": "[10.1.0, )",
           "Ardalis.SmartEnum": "[9.0.0, )",
-          "Microsoft.Extensions.Caching.Hybrid": "[11.1.0, )"
+          "Microsoft.Extensions.Caching.Hybrid": "[11.1.0, )",
+          "Redakas.Results": "[1.0.0, )"
         }
       },
       "Ardalis.GuardClauses": {
@@ -716,12 +708,6 @@
         "requested": "[6.0.0, )",
         "resolved": "6.0.0",
         "contentHash": "VPCr46YYHjcnunQpixMP/LDH56s85oTvu+wJ4zXu4JNYOm76VD0veDX3gneMV8w1XPnwJWUHrWJXrhaPAJM6QA=="
-      },
-      "Ardalis.Result": {
-        "type": "CentralTransitive",
-        "requested": "[10.1.0, )",
-        "resolved": "10.1.0",
-        "contentHash": "+WgsXh+JRm0d8BZPlBUc5w0+FTda4vbWRa/IF2q4zDoRsU5BXr8w4rTbYEklZIMNgQQZTcNouR/QfBV5I/4XYQ=="
       },
       "Ardalis.SmartEnum": {
         "type": "CentralTransitive",
@@ -901,6 +887,22 @@
         "contentHash": "+cOZFDBLktHT8V/aUb2SXQVFNP5JrcX/F24TgHcbD2kd4SFcKlBMChYeU/K+Tg3nuL+4HAS7dcR7Y2+tcSnFbQ==",
         "dependencies": {
           "OpenTelemetry": "1.21.0"
+        }
+      },
+      "Redakas.Results": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "IED8UhNkcDRrRwXuIHTak2BlIObZg0RQhvwb97laknp4cceyN5jxnLOhFBONQM1V2OWFRR0X1ryIJoTz6w7qIQ=="
+      },
+      "Redakas.SharedKernel": {
+        "type": "CentralTransitive",
+        "requested": "[2.2.0, )",
+        "resolved": "2.2.0",
+        "contentHash": "hPdZyNthErfcZ6TwL92EeTOJQywmjIf0YVeI/Ug4nAAWtwB8XDfPzY1b2Cc+9fSlwncV3rv4ZVj+oK8x3aHhKg==",
+        "dependencies": {
+          "Ardalis.Specification": "10.0.0",
+          "Mediator.Abstractions": "3.0.2"
         }
       },
       "Vogen": {

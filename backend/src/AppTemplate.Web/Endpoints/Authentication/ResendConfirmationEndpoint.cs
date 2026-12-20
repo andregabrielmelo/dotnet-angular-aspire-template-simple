@@ -1,7 +1,5 @@
-using AppTemplate.Core.ValueObjects;
 using AppTemplate.UseCases.Authentication.ResendConfirmation;
 using AppTemplate.Web.Configurations;
-using AppTemplate.Web.Extensions;
 
 namespace AppTemplate.Web.Endpoints.Authentication;
 
@@ -54,7 +52,7 @@ public class ResendConfirmationEndpoint(IMediator mediator)
     )
     {
         var result = await mediator.Send(
-            new ResendConfirmationCommand(new EmailAddress(request.Email)),
+            new ResendConfirmationCommand(request.Email),
             cancellationToken
         );
         return result.ToAcceptedResult();

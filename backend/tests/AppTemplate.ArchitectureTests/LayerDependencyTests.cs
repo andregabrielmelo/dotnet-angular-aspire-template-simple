@@ -12,17 +12,48 @@ namespace AppTemplate.ArchitectureTests;
 public class LayerDependencyTests
 {
     [Fact]
-    public void SharedKernel_DependsOnNoOtherLayer() =>
-        AssertNoDependencies(
-            Layers.SharedKernel,
-            Layers.CoreNamespace,
-            Layers.UseCasesNamespace,
-            Layers.InfrastructureNamespace,
-            Layers.WebNamespace
-        );
+    public void RedakasSharedKernel_DependsOnlyOnItsDeclaredPackages()
+    {
+        // The package is shared across projects (ADR 020): besides the BCL it may use only Mediator
+        // and Ardalis.Specification (its event dispatcher and read repository) and the logging
+        // abstractions, and it must never know AppTemplate, or every project that uses it would inherit
+        // them.
+        // Assembly names, not package names: Mediator.Abstractions' assembly is "Mediator".
+        string[] allowed =
+        [
+            "Mediator",
+            "Ardalis.Specification",
+            "Microsoft.Extensions.Logging.Abstractions",
+        ];
+        AssertReferencesOnlyTheBclAnd(typeof(Redakas.SharedKernel.EntityBase).Assembly, allowed);
+    }
 
     [Fact]
-    public void Core_DependsOnlyOnSharedKernel() =>
+    public void RedakasResults_DependsOnlyOnTheBcl() =>
+        // The results are shared across projects too (ADR 020), and need nothing but the BCL.
+        AssertReferencesOnlyTheBclAnd(typeof(Redakas.Results.Error).Assembly, []);
+
+    private static void AssertReferencesOnlyTheBclAnd(Assembly assembly, string[] allowed)
+    {
+        var references = assembly
+            .GetReferencedAssemblies()
+            .Select(reference => reference.Name ?? string.Empty)
+            .Where(name =>
+                !name.Equals("System", StringComparison.Ordinal)
+                && !name.StartsWith("System.", StringComparison.Ordinal)
+                && !name.Equals("netstandard", StringComparison.Ordinal)
+                && !allowed.Contains(name, StringComparer.Ordinal)
+            )
+            .ToList();
+
+        Assert.True(
+            references.Count == 0,
+            $"{assembly.GetName().Name} must reference only the BCL{(allowed.Length == 0 ? "" : " and " + string.Join(", ", allowed))}, but references {string.Join(", ", references)}."
+        );
+    }
+
+    [Fact]
+    public void Core_DependsOnNoOuterLayer() =>
         AssertNoDependencies(
             Layers.Core,
             Layers.UseCasesNamespace,
@@ -31,6 +62,11 @@ public class LayerDependencyTests
             "Microsoft.EntityFrameworkCore",
             "Microsoft.AspNetCore"
         );
+
+    [Fact]
+    public void Core_ThrowsInsteadOfReturningResults() =>
+        // Value objects and aggregates throw (ADR 022, 023); results are for handlers.
+        AssertNoDependencies(Layers.Core, "Redakas.Results");
 
     [Fact]
     public void UseCases_DependOnNeitherInfrastructureNorWeb() =>
@@ -50,12 +86,19 @@ public class LayerDependencyTests
         AssertNoDependencies(Layers.Web, "Microsoft.AspNetCore.Identity");
 
     [Fact]
-    public void CoreAndUseCases_LogThroughILoggerAdapter()
+    public void CoreAndUseCases_LogOnlyThroughTheAbstractions()
     {
-        // Logging goes through Core's ILoggerAdapter<T>; only Infrastructure's LoggerAdapter (and
-        // Web, which configures the providers) know Microsoft.Extensions.Logging.
-        AssertNoDependencies(Layers.Core, "Microsoft.Extensions.Logging");
-        AssertNoDependencies(Layers.UseCases, "Microsoft.Extensions.Logging");
+        // Core and UseCases log through ILogger<T> (ADR 024). Choosing and building the providers
+        // is Web's job, so they never touch Serilog, OpenTelemetry or a logger factory.
+        string[] forbidden =
+        [
+            "Serilog",
+            "OpenTelemetry",
+            "Microsoft.Extensions.Logging.LoggerFactory",
+            "Microsoft.Extensions.Logging.ILoggerFactory",
+        ];
+        AssertNoDependencies(Layers.Core, forbidden);
+        AssertNoDependencies(Layers.UseCases, forbidden);
     }
 
     [Fact]

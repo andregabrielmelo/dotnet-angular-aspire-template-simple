@@ -1,9 +1,7 @@
-using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Data;
 using AppTemplate.Infrastructure.Data.Queries;
 using AppTemplate.Infrastructure.Identity;
-using AppTemplate.Infrastructure.Logging;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Interfaces;
 using AppTemplate.UseCases.Users.List;
@@ -11,12 +9,12 @@ using Ardalis.GuardClauses;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -28,13 +26,12 @@ public static class InfrastructureServiceExtensions
 
     /// <summary>
     /// Registers the Infrastructure services. <paramref name="logger"/> is the caller's startup
-    /// logger (Web's <c>ILoggerAdapter&lt;Program&gt;</c>): generic in its category, because
-    /// Infrastructure can't name Web's types.
+    /// logger, written before the host exists.
     /// </summary>
-    public static IServiceCollection AddInfrastructureServices<TCategory>(
+    public static IServiceCollection AddInfrastructureServices(
         this IHostApplicationBuilder builder,
         IConfigurationManager config,
-        ILoggerAdapter<TCategory> logger
+        ILogger logger
     )
     {
         // Set by the AppHost (WithReference) in development, and by the environment elsewhere.
@@ -42,10 +39,6 @@ public static class InfrastructureServiceExtensions
             config.GetConnectionString("apptemplate"),
             "ConnectionStrings:apptemplate"
         );
-        // Every layer logs through ILoggerAdapter<T> (Core), which this adapter forwards to
-        // Microsoft.Extensions.Logging's providers.
-        builder.Services.AddSingleton(typeof(ILoggerAdapter<>), typeof(LoggerAdapter<>));
-
         builder.Services.AddScoped<ISaveChangesInterceptor, EventDispatchInterceptor>();
         builder.Services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 

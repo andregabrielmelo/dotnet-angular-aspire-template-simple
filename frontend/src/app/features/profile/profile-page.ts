@@ -103,6 +103,13 @@ export class ProfilePage implements OnInit {
             currentPassword: errors['currentPassword']?.[0],
             newPassword: errors['newPassword']?.[0],
           });
+        } else if (error.status === 400) {
+          // A wrong current password is a 400 with no field errors, its message in `detail`
+          // (request validation answers the new password's rules first, with field errors).
+          this.passwordErrors.set({
+            currentPassword:
+              (error.error?.detail as string | undefined) ?? 'The current password is wrong.',
+          });
         } else {
           this.passwordMessage.set('Your password could not be changed. Please try again later.');
         }

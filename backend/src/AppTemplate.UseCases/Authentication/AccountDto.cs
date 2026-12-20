@@ -1,4 +1,3 @@
-using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.Core.ValueObjects;
 
 namespace AppTemplate.UseCases.Authentication;

@@ -1,4 +1,3 @@
-using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Authentication;
 
 namespace AppTemplate.UseCases.Interfaces;
