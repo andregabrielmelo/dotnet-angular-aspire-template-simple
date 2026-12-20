@@ -72,11 +72,11 @@ Every backend change: a change in observable behavior changes or adds tests in t
 - **The clock:** a test that moves `factory.Time` gets its own factory (as `SessionStampValidation` does). A test expecting a cache hit right after a removal advances the clock first.
 - **Writes outside a use case** (helpers creating users) drop the cache tags the use case would.
 - **Never use EF Core's in-memory provider,** and no test authentication handler.
-- **Microsoft.Testing.Platform options:** `--project` picks the project, `--output Detailed` lists every test, and a project a filter leaves empty fails with exit code 8 (`--ignore-exit-code 8`).
+- **Microsoft.Testing.Platform options:** `--max-parallel-test-modules 1` keeps a solution-wide run from starting containers while the browser test runs (Chromium abandons its request, `net::ERR_NETWORK_CHANGED`), `--project` picks the project, `--output Detailed` lists every test, and a project a filter leaves empty fails with exit code 8 (`--ignore-exit-code 8`).
 - Underscores are allowed in test method names (CA1707 is off in `tests/`), but sentence names without them are the norm.
 
 ## Checklist
 - [ ] Every new `Result` path and every new status code has a test.
 - [ ] Classes named `<Type><Member>`, methods as sentences, AAA.
 - [ ] `RequiresDocker` on container-backed classes.
-- [ ] From `backend/`: `dotnet test AppTemplate.slnx` (Podman: `DOCKER_HOST` and `TESTCONTAINERS_RYUK_DISABLED=true`), or `dotnet scripts/BuildTestFormat.cs` from the root, and report the actual results.
+- [ ] From `backend/`: `dotnet test AppTemplate.slnx --max-parallel-test-modules 1` (Podman: `DOCKER_HOST` and `TESTCONTAINERS_RYUK_DISABLED=true`), or `dotnet scripts/BuildTestFormat.cs` from the root, and report the actual results.

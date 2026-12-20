@@ -31,12 +31,12 @@ To run every CI check locally (restore, csharpier, build, each test project, the
 ```bash
 dotnet run --project src/AppTemplate.AppHost      # runs Postgres + API + frontend together via Aspire
 dotnet build AppTemplate.slnx
-dotnet test AppTemplate.slnx                      # functional tests need Docker (or Podman)
+dotnet test AppTemplate.slnx --max-parallel-test-modules 1  # one project at a time; functional tests need Docker (or Podman)
 dotnet test --project tests/AppTemplate.UnitTests --filter "FullyQualifiedName~UserCreate"  # single class/test
 dotnet csharpier check .                          # format check (CI-enforced); `format .` to fix
 ```
 
-`dotnet test` runs on Microsoft.Testing.Platform, not VSTest (`global.json`'s `"test": { "runner": "Microsoft.Testing.Platform" }`, ADR 019; Microsoft.Testing.Platform 2.x no longer runs under VSTest on the .NET 10+ SDK). Its options differ: `--project` picks one test project, `--output Detailed` lists every test (VSTest's `--logger`), `--filter` still takes the VSTest syntax, and a test project that runs no tests fails with exit code 8, so a filter that leaves a project empty (`--filter "Category!=RequiresDocker"` leaves `AppTemplate.AspireTests` none) needs `--ignore-exit-code 8`.
+`dotnet test` runs on Microsoft.Testing.Platform, not VSTest (`global.json`'s `"test": { "runner": "Microsoft.Testing.Platform" }`, ADR 019; Microsoft.Testing.Platform 2.x no longer runs under VSTest on the .NET 10+ SDK). Its options differ: `--project` picks one test project, `--output Detailed` lists every test (VSTest's `--logger`), `--filter` still takes the VSTest syntax, `--max-parallel-test-modules 1` runs the projects one at a time (a container another project starts would make Chromium abandon a browser test's request, `net::ERR_NETWORK_CHANGED`), and a test project that runs no tests fails with exit code 8, so a filter that leaves a project empty (`--filter "Category!=RequiresDocker"` leaves `AppTemplate.AspireTests` none) needs `--ignore-exit-code 8`.
 
 New EF Core migration:
 
