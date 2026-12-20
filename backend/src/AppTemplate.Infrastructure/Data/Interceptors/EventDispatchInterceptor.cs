@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
-namespace AppTemplate.Infrastructure.Data;
+namespace AppTemplate.Infrastructure.Data.Interceptors;
 
 /// <summary>
 /// Dispatches in-process domain events once <c>SaveChanges</c> has succeeded. The changes are

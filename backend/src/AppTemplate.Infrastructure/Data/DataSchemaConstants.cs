@@ -1,4 +1,4 @@
-﻿namespace AppTemplate.Infrastructure.Data.Configurations;
+namespace AppTemplate.Infrastructure.Data;
 
 public static class DataSchemaConstants
 {

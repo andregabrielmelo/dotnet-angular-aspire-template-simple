@@ -1,4 +1,5 @@
 using AppTemplate.Infrastructure.Caching;
+using AppTemplate.Infrastructure.Data.Interceptors;
 using AppTemplate.Infrastructure.Data;
 using AppTemplate.Infrastructure.Data.Queries;
 using AppTemplate.Infrastructure.Identity;
