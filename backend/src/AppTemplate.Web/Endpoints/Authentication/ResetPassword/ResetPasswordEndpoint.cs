@@ -1,15 +1,7 @@
 using AppTemplate.UseCases.Authentication.ResetPassword;
-using AppTemplate.UseCases.Constants;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class ResetPasswordRequest
-{
-    public required string Email { get; set; }
-    public required string Code { get; set; }
-    public required string NewPassword { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.ResetPassword;
 
 /// <summary>
 /// Sets a new password with the code from a reset link. Every existing session ends at its next
@@ -64,27 +56,5 @@ public class ResetPasswordEndpoint(IMediator mediator)
             cancellationToken
         );
         return result.ToNoContentResult();
-    }
-}
-
-public sealed class ResetPasswordValidator : Validator<ResetPasswordRequest>
-{
-    public ResetPasswordValidator()
-    {
-        RuleFor(x => x.Email).EmailAddress().WithMessage("The email address is invalid.");
-
-        RuleFor(x => x.Code).NotEmpty().WithMessage("The code is required.");
-
-        RuleFor(x => x.NewPassword)
-            .NotEmpty()
-            .WithMessage("The new password is required.")
-            .MinimumLength(PasswordConstants.MinLength)
-            .WithMessage(
-                $"The new password must be at least {PasswordConstants.MinLength} characters long."
-            )
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The new password must be at most {PasswordConstants.MaxLength} characters long."
-            );
     }
 }

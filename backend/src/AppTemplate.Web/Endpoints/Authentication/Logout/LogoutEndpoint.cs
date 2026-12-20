@@ -1,6 +1,6 @@
 using AppTemplate.UseCases.Authentication.Logout;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
+namespace AppTemplate.Web.Endpoints.Authentication.Logout;
 
 /// <summary>Signs out: Identity deletes the session cookie (ADR 015).</summary>
 public class LogoutEndpoint(IMediator mediator) : EndpointWithoutRequest<NoContent>

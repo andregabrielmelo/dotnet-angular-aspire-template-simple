@@ -1,15 +1,10 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
+using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Users.Delete;
 
-namespace AppTemplate.Web.Endpoints.Users;
+namespace AppTemplate.Web.Endpoints.Users.Delete;
 
-public sealed class DeleteUserRequest
-{
-    public int Id { get; init; }
-}
-
-public class DeleteEndpoint(IMediator mediator)
+public class DeleteUserEndpoint(IMediator mediator)
     : Endpoint<DeleteUserRequest, Results<NoContent, ProblemHttpResult>>
 {
     public override void Configure()
@@ -49,13 +44,5 @@ public class DeleteEndpoint(IMediator mediator)
         var result = await mediator.Send(command, cancellationToken);
 
         return result.ToNoContentResult();
-    }
-}
-
-public sealed class DeleteUserValidator : Validator<DeleteUserRequest>
-{
-    public DeleteUserValidator()
-    {
-        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than zero");
     }
 }

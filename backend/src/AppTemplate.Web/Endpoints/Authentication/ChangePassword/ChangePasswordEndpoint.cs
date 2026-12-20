@@ -1,15 +1,8 @@
 using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authentication.ChangePassword;
-using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Interfaces;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class ChangePasswordRequest
-{
-    public required string CurrentPassword { get; set; }
-    public required string NewPassword { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.ChangePassword;
 
 /// <summary>
 /// Changes the caller's password. The account's security stamp changes, so Identity ends every
@@ -65,35 +58,5 @@ public class ChangePasswordEndpoint(IMediator mediator, ICurrentUser currentUser
             cancellationToken
         );
         return result.ToNoContentResult();
-    }
-}
-
-public sealed class ChangePasswordValidator : Validator<ChangePasswordRequest>
-{
-    public ChangePasswordValidator()
-    {
-        RuleFor(x => x.CurrentPassword)
-            .NotEmpty()
-            .WithMessage("The current password is required.")
-            .MinimumLength(PasswordConstants.MinLength)
-            .WithMessage(
-                $"The current password must be at least {PasswordConstants.MinLength} characters long."
-            )
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The current password must be at most {PasswordConstants.MaxLength} characters long."
-            );
-        RuleFor(x => x.NewPassword)
-            .NotEmpty()
-            .WithMessage("The new password is required.")
-            .MinimumLength(PasswordConstants.MinLength)
-            .WithMessage(
-                $"The new password must be at least {PasswordConstants.MinLength} characters long."
-            )
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The new password must be at most {PasswordConstants.MaxLength} characters long."
-            );
-        ;
     }
 }

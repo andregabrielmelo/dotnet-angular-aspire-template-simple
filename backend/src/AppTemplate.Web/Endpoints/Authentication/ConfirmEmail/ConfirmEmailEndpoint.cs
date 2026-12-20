@@ -2,13 +2,7 @@ using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Authentication.ConfirmEmail;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class ConfirmEmailRequest
-{
-    public int UserId { get; set; }
-    public required string Code { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.ConfirmEmail;
 
 /// <summary>Confirms an email with the code from its confirmation link; the account can then sign in.</summary>
 public class ConfirmEmailEndpoint(IMediator mediator)
@@ -55,16 +49,5 @@ public class ConfirmEmailEndpoint(IMediator mediator)
             cancellationToken
         );
         return result.ToNoContentResult();
-    }
-}
-
-public sealed class ConfirmEmailValidator : Validator<ConfirmEmailRequest>
-{
-    public ConfirmEmailValidator()
-    {
-        RuleFor(x => x.UserId)
-            .GreaterThan(0)
-            .WithMessage("The link is incomplete. Open it from the email again.");
-        RuleFor(x => x.Code).NotEmpty().WithMessage("The code is required.");
     }
 }

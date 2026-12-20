@@ -1,14 +1,15 @@
 using AppTemplate.Web.Configurations;
 using Microsoft.AspNetCore.Antiforgery;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
+namespace AppTemplate.Web.Endpoints.Authentication.GetAntiforgeryToken;
 
 /// <summary>
 /// Issues an antiforgery token for the caller, signed in or not (ADR 015): the HttpOnly half as
 /// one cookie, and the half the SPA sends back as <c>X-XSRF-TOKEN</c> as the readable
 /// <c>XSRF-TOKEN</c> cookie. Tokens are bound to the user, so fetch one again after signing in.
 /// </summary>
-public class AntiforgeryTokenEndpoint(IAntiforgery antiforgery) : EndpointWithoutRequest<NoContent>
+public class GetAntiforgeryTokenEndpoint(IAntiforgery antiforgery)
+    : EndpointWithoutRequest<NoContent>
 {
     public override void Configure()
     {

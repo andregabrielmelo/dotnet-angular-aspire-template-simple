@@ -1,4 +1,5 @@
 using AppTemplate.Web.Endpoints.Users;
+using AppTemplate.Web.Endpoints.Users.Update;
 
 namespace AppTemplate.FunctionalTests.User;
 

@@ -1,19 +1,11 @@
 using AppTemplate.Core.Aggregates.UserAggregate;
-using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Users.Register;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class RegisterRequest
-{
-    public required string Name { get; set; }
-    public required string Email { get; set; }
-    public required string Password { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.Register;
 
 /// <summary>
-/// Creates an account and emails its confirmation link. It signs in (<see cref="LoginEndpoint"/>)
+/// Creates an account and emails its confirmation link. It signs in (<see cref="Login.LoginEndpoint"/>)
 /// once the email is confirmed, so registration returns no tokens.
 /// </summary>
 public class RegisterEndpoint(IMediator mediator)
@@ -71,31 +63,5 @@ public class RegisterEndpoint(IMediator mediator)
             UserId => TypedResults.Created("/users/me"),
             Error error => error.ToProblem(),
         };
-    }
-}
-
-public sealed class RegisterValidator : Validator<RegisterRequest>
-{
-    public RegisterValidator()
-    {
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage("Name is required")
-            .MinimumLength(2)
-            .WithMessage("Name must be at least 2 characters")
-            .MaximumLength(UserName.MaxLength)
-            .WithMessage($"User name must not exceed {UserName.MaxLength} characters");
-        RuleFor(x => x.Email).EmailAddress().WithMessage("The email address is invalid.");
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .WithMessage("The password is required.")
-            .MinimumLength(PasswordConstants.MinLength)
-            .WithMessage(
-                $"The password must be at least {PasswordConstants.MinLength} characters long."
-            )
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The password must be at most {PasswordConstants.MaxLength} characters long."
-            );
     }
 }

@@ -1,16 +1,10 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
+using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Authorization;
-using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.Get;
 
-namespace AppTemplate.Web.Endpoints.Users;
+namespace AppTemplate.Web.Endpoints.Users.Get;
 
-public sealed class GetUserByIdRequest
-{
-    public int Id { get; set; }
-}
-
-public class GetByIdEndpoint(IMediator mediator)
+public class GetUserEndpoint(IMediator mediator)
     : Endpoint<GetUserByIdRequest, Results<Ok<UserRecord>, ProblemHttpResult>, GetUserByIdMapper>
 {
     public override void Configure()
@@ -53,18 +47,4 @@ public class GetByIdEndpoint(IMediator mediator)
         );
         return result.ToOkResult(Map.FromEntity);
     }
-}
-
-public sealed class GetByIdUserValidator : Validator<GetUserByIdRequest>
-{
-    public GetByIdUserValidator()
-    {
-        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than zero");
-    }
-}
-
-public sealed class GetUserByIdMapper : Mapper<GetUserByIdRequest, UserRecord, UserDto>
-{
-    public override UserRecord FromEntity(UserDto e) =>
-        new(e.Id.Value, e.Name.Value, e.PhoneNumber?.ToString());
 }

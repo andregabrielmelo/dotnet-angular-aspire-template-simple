@@ -1,32 +1,11 @@
-﻿using AppTemplate.UseCases.Authorization;
+using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Constants;
-using AppTemplate.UseCases.Users;
+using AppTemplate.UseCases.Sorting;
 using AppTemplate.UseCases.Users.List;
 
-namespace AppTemplate.Web.Endpoints.Users;
+namespace AppTemplate.Web.Endpoints.Users.List;
 
-public sealed class ListUsersRequest
-{
-    [BindFrom("page")]
-    public int Page { get; init; } = 1;
-
-    [BindFrom("per_page")]
-    public int PerPage { get; init; } = PaginationConstants.DefaultPageSize;
-}
-
-public record UserListResponse : UseCases.PagedResult<UserRecord>
-{
-    public UserListResponse(
-        IReadOnlyList<UserRecord> items,
-        int page,
-        int perPage,
-        int totalCount,
-        int totalPages
-    )
-        : base(items, page, perPage, totalCount, totalPages) { }
-}
-
-public class ListEndpoint(IMediator mediator)
+public class ListUsersEndpoint(IMediator mediator)
     : Endpoint<ListUsersRequest, UserListResponse, ListUsersMapper>
 {
     private readonly IMediator _mediator = mediator;
@@ -40,7 +19,9 @@ public class ListEndpoint(IMediator mediator)
         {
             s.Summary = "List users with pagination";
             s.Description =
-                "Retrieves a paginated list of all users. Supports GitHub-style pagination with 1-based page indexing and configurable page size.";
+                "Retrieves a paginated list of all users, sorted (by id by default) and optionally "
+                + "searched by name. Supports GitHub-style pagination with 1-based page indexing "
+                + "and configurable page size; sorting and searching apply before paging.";
             s.ExampleRequest = new ListUsersRequest { Page = 1, PerPage = 10 };
             s.ResponseExamples[200] = new UserListResponse(
                 [new(1, "Sample User 1", null), new(2, "Sample User 2", null)],
@@ -50,13 +31,18 @@ public class ListEndpoint(IMediator mediator)
                 1
             );
 
-            s.Params["page"] = "1-based page index (default 1)";
+            s.Params["page"] =
+                $"1-based page index, at most {PaginationConstants.MaxPage} (default 1)";
             s.Params["per_page"] =
                 $"Page size 1–{PaginationConstants.MaxPageSize} (default {PaginationConstants.DefaultPageSize})";
+            s.Params[PaginationConstants.SortParameter] =
+                $"Order: {SortParameter.Describe<UserSortField>()} (default id); ties by id";
+            s.Params[PaginationConstants.SearchParameter] =
+                $"Text the name contains, ignoring case and accents (at most {PaginationConstants.MaxSearchLength} characters)";
 
             s.Responses[200] = "Paginated list of users returned successfully";
             s.Responses[403] = $"Requires the {Permission.UsersRead.Value} permission";
-            s.Responses[400] = "Invalid pagination parameters";
+            s.Responses[400] = "Invalid pagination, sort or search parameters";
         });
 
         Tags("Users");
@@ -75,7 +61,7 @@ public class ListEndpoint(IMediator mediator)
     )
     {
         var result = await _mediator.Send(
-            new ListUsersQuery(request.Page, request.PerPage),
+            new ListUsersQuery(request.Page, request.PerPage, Sort(request.Sort), request.Q),
             cancellationToken
         );
         if (!result.IsSuccess)
@@ -85,7 +71,6 @@ public class ListEndpoint(IMediator mediator)
         }
 
         var pagedResult = result.GetValue();
-
         HttpContext.AddPaginationLinks(
             pagedResult.Page,
             pagedResult.PerPage,
@@ -95,29 +80,8 @@ public class ListEndpoint(IMediator mediator)
         var response = Map.FromEntity(pagedResult);
         await Send.OkAsync(response, cancellationToken);
     }
-}
 
-public sealed class ListUsersValidator : Validator<ListUsersRequest>
-{
-    public ListUsersValidator()
-    {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithMessage("page must be >= 1");
-
-        RuleFor(x => x.PerPage)
-            .InclusiveBetween(1, PaginationConstants.MaxPageSize)
-            .WithMessage($"per_page must be between 1 and {PaginationConstants.MaxPageSize}");
-    }
-}
-
-public sealed class ListUsersMapper
-    : Mapper<ListUsersRequest, UserListResponse, UseCases.PagedResult<UserDto>>
-{
-    public override UserListResponse FromEntity(UseCases.PagedResult<UserDto> e)
-    {
-        var items = e
-            .Items.Select(p => new UserRecord(p.Id.Value, p.Name.Value, p.PhoneNumber?.ToString()))
-            .ToList();
-
-        return new UserListResponse(items, e.Page, e.PerPage, e.TotalCount, e.TotalPages);
-    }
+    // The validator has checked the parameter, so it always parses here.
+    private static SortOrder<UserSortField>? Sort(string? value) =>
+        SortParameter.TryParse<UserSortField>(value, out var order) ? order : null;
 }

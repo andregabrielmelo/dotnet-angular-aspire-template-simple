@@ -1,12 +1,7 @@
 using AppTemplate.UseCases.Authentication.ResendConfirmation;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class ResendConfirmationRequest
-{
-    public required string Email { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.ResendConfirmation;
 
 /// <summary>
 /// Sends another confirmation link. Always 202, whether or not the email has an account, so the
@@ -56,13 +51,5 @@ public class ResendConfirmationEndpoint(IMediator mediator)
             cancellationToken
         );
         return result.ToAcceptedResult();
-    }
-}
-
-public sealed class ResendConfirmationValidator : Validator<ResendConfirmationRequest>
-{
-    public ResendConfirmationValidator()
-    {
-        RuleFor(x => x.Email).EmailAddress();
     }
 }

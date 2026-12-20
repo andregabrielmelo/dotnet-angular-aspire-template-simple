@@ -1,4 +1,4 @@
-using AppTemplate.Web.Endpoints.Authentication;
+using AppTemplate.Web.Endpoints.Authentication.CreateToken;
 
 namespace AppTemplate.FunctionalTests.Auth;
 

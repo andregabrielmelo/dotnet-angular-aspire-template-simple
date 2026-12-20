@@ -1,20 +1,12 @@
-﻿using AppTemplate.UseCases.Authentication;
+using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Interfaces;
 using AppTemplate.UseCases.Users.GetCurrent;
 
-namespace AppTemplate.Web.Endpoints.Users;
-
-/// <param name="Permissions">What the caller may do - lets clients show or hide actions. The API still enforces every permission itself.</param>
-public sealed record CurrentUserResponse(
-    int Id,
-    string Name,
-    string Email,
-    IReadOnlyList<string> Permissions
-);
+namespace AppTemplate.Web.Endpoints.Users.GetCurrent;
 
 /// <summary>The caller's own profile, identified by the session cookie.</summary>
-public class MeEndpoint(IMediator mediator, ICurrentUser currentUser)
+public class GetCurrentUserEndpoint(IMediator mediator, ICurrentUser currentUser)
     : EndpointWithoutRequest<Results<Ok<CurrentUserResponse>, ProblemHttpResult>>
 {
     public override void Configure()

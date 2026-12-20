@@ -1,30 +1,10 @@
-﻿using AppTemplate.Core.Aggregates.UserAggregate;
+using AppTemplate.Core.Aggregates.UserAggregate;
 using AppTemplate.UseCases.Users;
 using AppTemplate.UseCases.Users.Update;
-using AppTemplate.Web.Validation;
 
-namespace AppTemplate.Web.Endpoints.Users;
+namespace AppTemplate.Web.Endpoints.Users.Update;
 
-public sealed class UpdateUserRequest
-{
-    /// <summary>Bound from the route - FastEndpoints lets route values override the body.</summary>
-    public int Id { get; set; }
-
-    public required string Name { get; set; }
-
-    /// <summary>The local number. Leave it out to keep the saved one.</summary>
-    public string? PhoneNumber { get; set; }
-
-    /// <summary>E.164 country calling code, e.g. "+55". Leave it out to keep the saved one.</summary>
-    public string? PhoneCountryCode { get; set; }
-
-    /// <summary>Digits only. Leave it out to keep the saved one, or send it empty to remove it.</summary>
-    public string? PhoneExtension { get; set; }
-}
-
-public sealed record UpdateUserResponse(UserRecord User);
-
-public class UpdateEndpoint(IMediator mediator)
+public class UpdateUserEndpoint(IMediator mediator)
     : Endpoint<
         UpdateUserRequest,
         Results<Ok<UpdateUserResponse>, ProblemHttpResult>,
@@ -90,30 +70,4 @@ public class UpdateEndpoint(IMediator mediator)
 
         return result.ToOkResult<UserDto, UpdateUserResponse>(Map.FromEntity);
     }
-}
-
-public sealed class UpdateUserValidator : Validator<UpdateUserRequest>
-{
-    public UpdateUserValidator()
-    {
-        RuleFor(x => x.Name)
-            .NotEmpty()
-            .WithMessage("Name is required")
-            .MinimumLength(2)
-            .WithMessage("Name must be at least 2 characters")
-            .MaximumLength(UserName.MaxLength)
-            .WithMessage($"User name must not exceed {UserName.MaxLength} characters");
-        // Id comes from the route (route values override the body), so there is no separate
-        // body Id to compare it against.
-        RuleFor(x => x.Id).GreaterThan(0).WithMessage("Id must be greater than zero");
-        RuleFor(x => x.PhoneCountryCode).PhoneCountryCode();
-        RuleFor(x => x.PhoneNumber).PhoneNumber();
-        RuleFor(x => x.PhoneExtension).PhoneExtension();
-    }
-}
-
-public sealed class UpdateUserMapper : Mapper<UpdateUserRequest, UpdateUserResponse, UserDto>
-{
-    public override UpdateUserResponse FromEntity(UserDto e) =>
-        new(new UserRecord(e.Id.Value, e.Name.Value, e.PhoneNumber?.ToString()));
 }

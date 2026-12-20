@@ -1,33 +1,13 @@
 using AppTemplate.UseCases.Authentication.CreateToken;
-using AppTemplate.UseCases.Constants;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class TokenRequest
-{
-    public required string Email { get; set; }
-    public required string Password { get; set; }
-}
-
-/// <summary>A bearer token: send it as <c>Authorization: Bearer {AccessToken}</c>.</summary>
-public sealed class TokenResponse
-{
-    /// <summary>The signed JWT.</summary>
-    public required string AccessToken { get; set; }
-
-    /// <summary>Always <c>Bearer</c>.</summary>
-    public required string TokenType { get; set; }
-
-    /// <summary>When the token stops being accepted; sign in again for a new one.</summary>
-    public required DateTimeOffset ExpiresAt { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.CreateToken;
 
 /// <summary>
 /// Issues a bearer token for clients that can't use the session cookie: scripts, mobile and
 /// desktop apps, other services (ADR 018). Browsers keep using <c>POST /auth/login</c>.
 /// </summary>
-public class TokenEndpoint(IMediator mediator)
+public class CreateTokenEndpoint(IMediator mediator)
     : Endpoint<TokenRequest, Results<Ok<TokenResponse>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -85,20 +65,5 @@ public class TokenEndpoint(IMediator mediator)
             TokenType = "Bearer",
             ExpiresAt = token.ExpiresAt,
         });
-    }
-}
-
-public sealed class TokenValidator : Validator<TokenRequest>
-{
-    public TokenValidator()
-    {
-        RuleFor(x => x.Email).EmailAddress().WithMessage("The email address is invalid.");
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .WithMessage("The password is required.")
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The password must be at most {PasswordConstants.MaxLength} characters long."
-            );
     }
 }

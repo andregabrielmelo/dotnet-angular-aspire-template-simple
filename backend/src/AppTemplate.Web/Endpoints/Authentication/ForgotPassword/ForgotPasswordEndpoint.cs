@@ -1,12 +1,7 @@
 using AppTemplate.UseCases.Authentication.ForgotPassword;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class ForgotPasswordRequest
-{
-    public required string Email { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.ForgotPassword;
 
 /// <summary>
 /// Emails a password reset link to a confirmed account. Always 202, whether or not the email has
@@ -56,13 +51,5 @@ public class ForgotPasswordEndpoint(IMediator mediator)
             cancellationToken
         );
         return result.ToAcceptedResult();
-    }
-}
-
-public sealed class ForgotPasswordValidator : Validator<ForgotPasswordRequest>
-{
-    public ForgotPasswordValidator()
-    {
-        RuleFor(x => x.Email).EmailAddress().WithMessage("The email address is invalid.");
     }
 }

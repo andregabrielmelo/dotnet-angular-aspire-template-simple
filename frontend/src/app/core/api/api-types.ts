@@ -15,18 +15,18 @@ export interface paths {
      * Get a user by Id
      * @description Get a user with the specified Id.
      */
-    get: operations['AppTemplateWebEndpointsUsersGetByIdEndpoint'];
+    get: operations['AppTemplateWebEndpointsUsersGetGetUserEndpoint'];
     /**
      * Update a user
      * @description Updates a user's name and, optionally, phone number. Phone fields left out keep their saved value; the ones sent replace it. A user without a phone number must send both the country code and the number. Send an empty extension to remove it. Users may update their own profile; updating anyone else's requires the users:write permission.
      */
-    put: operations['AppTemplateWebEndpointsUsersUpdateEndpoint'];
+    put: operations['AppTemplateWebEndpointsUsersUpdateUpdateUserEndpoint'];
     post?: never;
     /**
      * Delete a user
      * @description Deletes a user with the specified id.
      */
-    delete: operations['AppTemplateWebEndpointsUsersDeleteEndpoint'];
+    delete: operations['AppTemplateWebEndpointsUsersDeleteDeleteUserEndpoint'];
     options?: never;
     head?: never;
     patch?: never;
@@ -41,9 +41,9 @@ export interface paths {
     };
     /**
      * List users with pagination
-     * @description Retrieves a paginated list of all users. Supports GitHub-style pagination with 1-based page indexing and configurable page size.
+     * @description Retrieves a paginated list of all users, sorted (by id by default) and optionally searched by name. Supports GitHub-style pagination with 1-based page indexing and configurable page size; sorting and searching apply before paging.
      */
-    get: operations['AppTemplateWebEndpointsUsersListEndpoint'];
+    get: operations['AppTemplateWebEndpointsUsersListListUsersEndpoint'];
     put?: never;
     post?: never;
     delete?: never;
@@ -63,169 +63,9 @@ export interface paths {
      * Get the current user
      * @description Returns the authenticated caller's profile and the permissions their roles grant.
      */
-    get: operations['AppTemplateWebEndpointsUsersMeEndpoint'];
+    get: operations['AppTemplateWebEndpointsUsersGetCurrentGetCurrentUserEndpoint'];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/antiforgery-token': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get an antiforgery token
-     * @description Sets the XSRF-TOKEN cookie. Signed-in requests other than GET must send its value as the X-XSRF-TOKEN header. Fetch a new one after signing in.
-     */
-    get: operations['AppTemplateWebEndpointsAuthenticationAntiforgeryTokenEndpoint'];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/change-password': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Change the password
-     * @description Checks the current password and sets the new one. Other sessions end within minutes; this one stays signed in.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationChangePasswordEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/confirm-email': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Confirm an email address
-     * @description Takes the userId and code from the link in the confirmation email. The account can sign in afterwards.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationConfirmEmailEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/forgot-password': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Ask for a password reset
-     * @description Emails a link to POST /auth/reset-password if the address has a confirmed account. Answers 202 either way.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationForgotPasswordEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/login': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Sign in
-     * @description Sets the session cookie (HttpOnly, SameSite=Strict), which signs in every later request from this browser.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationLoginEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/logout': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Sign out
-     * @description Ends this session by deleting its cookie.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationLogoutEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/register': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Register
-     * @description Creates an account and emails a link that confirms the address. Sign in (POST /auth/login) once it's confirmed.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationRegisterEndpoint'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  '/auth/resend-confirmation': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Resend the confirmation email
-     * @description Emails a new confirmation link if the address has an unconfirmed account. Answers 202 either way.
-     */
-    post: operations['AppTemplateWebEndpointsAuthenticationResendConfirmationEndpoint'];
     delete?: never;
     options?: never;
     head?: never;
@@ -245,7 +85,127 @@ export interface paths {
      * Reset the password
      * @description Takes the email and code from the reset link and the new password. Signs out every session at its next refresh, and lifts a lockout.
      */
-    post: operations['AppTemplateWebEndpointsAuthenticationResetPasswordEndpoint'];
+    post: operations['AppTemplateWebEndpointsAuthenticationResetPasswordResetPasswordEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/resend-confirmation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resend the confirmation email
+     * @description Emails a new confirmation link if the address has an unconfirmed account. Answers 202 either way.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationResendConfirmationResendConfirmationEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/register': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Register
+     * @description Creates an account and emails a link that confirms the address. Sign in (POST /auth/login) once it's confirmed.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationRegisterRegisterEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/logout': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sign out
+     * @description Ends this session by deleting its cookie.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationLogoutLogoutEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/login': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sign in
+     * @description Sets the session cookie (HttpOnly, SameSite=Strict), which signs in every later request from this browser.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationLoginLoginEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/antiforgery-token': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get an antiforgery token
+     * @description Sets the XSRF-TOKEN cookie. Signed-in requests other than GET must send its value as the X-XSRF-TOKEN header. Fetch a new one after signing in.
+     */
+    get: operations['AppTemplateWebEndpointsAuthenticationGetAntiforgeryTokenGetAntiforgeryTokenEndpoint'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/forgot-password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask for a password reset
+     * @description Emails a link to POST /auth/reset-password if the address has a confirmed account. Answers 202 either way.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationForgotPasswordForgotPasswordEndpoint'];
     delete?: never;
     options?: never;
     head?: never;
@@ -265,7 +225,47 @@ export interface paths {
      * Get a bearer token
      * @description Checks the credentials as signing in does and returns a short-lived JWT, for clients that can't hold the session cookie. Send it as `Authorization: Bearer <token>`; nothing revokes it before it expires.
      */
-    post: operations['AppTemplateWebEndpointsAuthenticationTokenEndpoint'];
+    post: operations['AppTemplateWebEndpointsAuthenticationCreateTokenCreateTokenEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/confirm-email': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm an email address
+     * @description Takes the userId and code from the link in the confirmation email. The account can sign in afterwards.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationConfirmEmailConfirmEmailEndpoint'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/change-password': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change the password
+     * @description Checks the current password and sets the new one. Other sessions end within minutes; this one stays signed in.
+     */
+    post: operations['AppTemplateWebEndpointsAuthenticationChangePasswordChangePasswordEndpoint'];
     delete?: never;
     options?: never;
     head?: never;
@@ -276,6 +276,15 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    UpdateUserResponse: {
+      user: components['schemas']['UserRecord'];
+    };
+    UserRecord: {
+      /** Format: int32 */
+      id: number;
+      name: string;
+      phoneNumber?: string | null;
+    };
     ProblemDetails: {
       type?: string | null;
       title?: string | null;
@@ -285,38 +294,6 @@ export interface components {
       instance?: string | null;
     } & {
       [key: string]: unknown;
-    };
-    DeleteUserRequest: Record<string, never>;
-    UserRecord: {
-      /** Format: int32 */
-      id: number;
-      name: string;
-      phoneNumber?: string | null;
-    };
-    GetUserByIdRequest: Record<string, never>;
-    UserListResponse: components['schemas']['PagedResultOfUserRecord'] & Record<string, never>;
-    PagedResultOfUserRecord: {
-      items: components['schemas']['UserRecord'][];
-      /** Format: int32 */
-      page: number;
-      /** Format: int32 */
-      perPage: number;
-      /** Format: int32 */
-      totalCount: number;
-      /** Format: int32 */
-      totalPages: number;
-    };
-    ListUsersRequest: Record<string, never>;
-    CurrentUserResponse: {
-      /** Format: int32 */
-      id: number;
-      name: string;
-      email: string;
-      /** @description What the caller may do - lets clients show or hide actions. The API still enforces every permission itself. */
-      permissions: string[];
-    };
-    UpdateUserResponse: {
-      user: components['schemas']['UserRecord'];
     };
     /**
      * @example {
@@ -345,59 +322,59 @@ export interface components {
        */
       phoneExtension?: string | null;
     };
-    /**
-     * @example {
-     *       "currentPassword": "correct horse battery staple",
-     *       "newPassword": "a new and longer passphrase"
-     *     }
-     */
-    ChangePasswordRequest: {
-      /** @example correct horse battery staple */
-      currentPassword: string;
-      /** @example a new and longer passphrase */
-      newPassword: string;
+    UserListResponse: components['schemas']['PagedResultOfUserRecord'] & Record<string, never>;
+    PagedResultOfUserRecord: {
+      items: components['schemas']['UserRecord'][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      perPage: number;
+      /** Format: int32 */
+      totalCount: number;
+      /** Format: int32 */
+      totalPages: number;
     };
+    ListUsersRequest: Record<string, never>;
+    /** @description The signed-in caller's profile and permissions. */
+    CurrentUserResponse: {
+      /** Format: int32 */
+      id: number;
+      name: string;
+      email: string;
+      /** @description What the caller may do - lets clients show or hide actions. The API still enforces every permission itself. */
+      permissions: string[];
+    };
+    GetUserByIdRequest: Record<string, never>;
+    DeleteUserRequest: Record<string, never>;
     /**
      * @example {
-     *       "userId": 1,
-     *       "code": "Q2ZESjhB..."
+     *       "email": "ada@example.com",
+     *       "code": "Q2ZESjhB...",
+     *       "newPassword": "correct horse battery staple"
      *     }
      */
-    ConfirmEmailRequest: {
+    ResetPasswordRequest: {
       /**
-       * Format: int32
-       * @example 1
+       * Format: email
+       * @example ada@example.com
        */
-      userId: number;
+      email: string;
       /** @example Q2ZESjhB... */
       code: string;
+      /** @example correct horse battery staple */
+      newPassword: string;
     };
     /**
      * @example {
      *       "email": "ada@example.com"
      *     }
      */
-    ForgotPasswordRequest: {
+    ResendConfirmationRequest: {
       /**
        * Format: email
        * @example ada@example.com
        */
       email: string;
-    };
-    /**
-     * @example {
-     *       "email": "ada@example.com",
-     *       "password": "correct horse battery staple"
-     *     }
-     */
-    LoginRequest: {
-      /**
-       * Format: email
-       * @example ada@example.com
-       */
-      email: string;
-      /** @example correct horse battery staple */
-      password: string;
     };
     /**
      * @example {
@@ -419,33 +396,30 @@ export interface components {
     };
     /**
      * @example {
-     *       "email": "ada@example.com"
+     *       "email": "ada@example.com",
+     *       "password": "correct horse battery staple"
      *     }
      */
-    ResendConfirmationRequest: {
+    LoginRequest: {
       /**
        * Format: email
        * @example ada@example.com
        */
       email: string;
+      /** @example correct horse battery staple */
+      password: string;
     };
     /**
      * @example {
-     *       "email": "ada@example.com",
-     *       "code": "Q2ZESjhB...",
-     *       "newPassword": "correct horse battery staple"
+     *       "email": "ada@example.com"
      *     }
      */
-    ResetPasswordRequest: {
+    ForgotPasswordRequest: {
       /**
        * Format: email
        * @example ada@example.com
        */
       email: string;
-      /** @example Q2ZESjhB... */
-      code: string;
-      /** @example correct horse battery staple */
-      newPassword: string;
     };
     /** @description A bearer token: send it as Authorization: Bearer {AccessToken}. */
     TokenResponse: {
@@ -474,6 +448,33 @@ export interface components {
       /** @example correct horse battery staple */
       password: string;
     };
+    /**
+     * @example {
+     *       "userId": 1,
+     *       "code": "Q2ZESjhB..."
+     *     }
+     */
+    ConfirmEmailRequest: {
+      /**
+       * Format: int32
+       * @example 1
+       */
+      userId: number;
+      /** @example Q2ZESjhB... */
+      code: string;
+    };
+    /**
+     * @example {
+     *       "currentPassword": "correct horse battery staple",
+     *       "newPassword": "a new and longer passphrase"
+     *     }
+     */
+    ChangePasswordRequest: {
+      /** @example correct horse battery staple */
+      currentPassword: string;
+      /** @example a new and longer passphrase */
+      newPassword: string;
+    };
   };
   responses: never;
   parameters: never;
@@ -483,7 +484,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  AppTemplateWebEndpointsUsersGetByIdEndpoint: {
+  AppTemplateWebEndpointsUsersGetGetUserEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -545,7 +546,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsUsersUpdateEndpoint: {
+  AppTemplateWebEndpointsUsersUpdateUpdateUserEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -618,7 +619,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsUsersDeleteEndpoint: {
+  AppTemplateWebEndpointsUsersDeleteDeleteUserEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -673,16 +674,26 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsUsersListEndpoint: {
+  AppTemplateWebEndpointsUsersListListUsersEndpoint: {
     parameters: {
       query: {
         /**
-         * @description 1-based page index (default 1)
+         * @description 1-based page index, at most 21474836 (default 1)
          * @example 1
          */
         page: number;
         /** @example 10 */
         per_page: number;
+        /**
+         * @description Order: id, -id, name, -name (default id); ties by id
+         * @example null
+         */
+        sort?: string | null;
+        /**
+         * @description Text the name contains, ignoring case and accents (at most 100 characters)
+         * @example null
+         */
+        q?: string | null;
       };
       header?: never;
       path?: never;
@@ -719,7 +730,7 @@ export interface operations {
           'application/json': components['schemas']['UserListResponse'];
         };
       };
-      /** @description Invalid pagination parameters */
+      /** @description Invalid pagination, sort or search parameters */
       400: {
         headers: {
           [name: string]: unknown;
@@ -744,7 +755,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsUsersMeEndpoint: {
+  AppTemplateWebEndpointsUsersGetCurrentGetCurrentUserEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -792,25 +803,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsAuthenticationAntiforgeryTokenEndpoint: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description The response sets the token cookies */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-    };
-  };
-  AppTemplateWebEndpointsAuthenticationChangePasswordEndpoint: {
+  AppTemplateWebEndpointsAuthenticationResetPasswordResetPasswordEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -819,58 +812,18 @@ export interface operations {
     };
     requestBody: {
       content: {
-        '*/*': components['schemas']['ChangePasswordRequest'];
+        '*/*': components['schemas']['ResetPasswordRequest'];
       };
     };
     responses: {
-      /** @description Changed; this session stays signed in */
+      /** @description The password is changed */
       204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description Invalid request data, a wrong current password, or a weak one */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description Not signed in */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-    };
-  };
-  AppTemplateWebEndpointsAuthenticationConfirmEmailEndpoint: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        '*/*': components['schemas']['ConfirmEmailRequest'];
-      };
-    };
-    responses: {
-      /** @description Confirmed */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Invalid request data, or a wrong or expired code */
+      /** @description Invalid request data, a wrong or expired code, or a weak password */
       400: {
         headers: {
           [name: string]: unknown;
@@ -890,7 +843,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsAuthenticationForgotPasswordEndpoint: {
+  AppTemplateWebEndpointsAuthenticationResendConfirmationResendConfirmationEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -899,11 +852,11 @@ export interface operations {
     };
     requestBody: {
       content: {
-        '*/*': components['schemas']['ForgotPasswordRequest'];
+        '*/*': components['schemas']['ResendConfirmationRequest'];
       };
     };
     responses: {
-      /** @description If the account exists, the email is on its way */
+      /** @description If the account exists and needs it, the email is on its way */
       202: {
         headers: {
           [name: string]: unknown;
@@ -930,7 +883,83 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsAuthenticationLoginEndpoint: {
+  AppTemplateWebEndpointsAuthenticationRegisterRegisterEndpoint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        '*/*': components['schemas']['RegisterRequest'];
+      };
+    };
+    responses: {
+      /** @description Account created; the confirmation email is on its way */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid request data */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description An account with this email already exists */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Too many attempts from this address */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  AppTemplateWebEndpointsAuthenticationLogoutLogoutEndpoint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signed out */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not signed in */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  AppTemplateWebEndpointsAuthenticationLoginLoginEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -988,7 +1017,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsAuthenticationLogoutEndpoint: {
+  AppTemplateWebEndpointsAuthenticationGetAntiforgeryTokenGetAntiforgeryTokenEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -997,25 +1026,16 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Signed out */
+      /** @description The response sets the token cookies */
       204: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description Not signed in */
-      401: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
     };
   };
-  AppTemplateWebEndpointsAuthenticationRegisterEndpoint: {
+  AppTemplateWebEndpointsAuthenticationForgotPasswordForgotPasswordEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -1024,60 +1044,11 @@ export interface operations {
     };
     requestBody: {
       content: {
-        '*/*': components['schemas']['RegisterRequest'];
+        '*/*': components['schemas']['ForgotPasswordRequest'];
       };
     };
     responses: {
-      /** @description Account created; the confirmation email is on its way */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Invalid request data */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description An account with this email already exists */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description Too many attempts from this address */
-      429: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-    };
-  };
-  AppTemplateWebEndpointsAuthenticationResendConfirmationEndpoint: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        '*/*': components['schemas']['ResendConfirmationRequest'];
-      };
-    };
-    responses: {
-      /** @description If the account exists and needs it, the email is on its way */
+      /** @description If the account exists, the email is on its way */
       202: {
         headers: {
           [name: string]: unknown;
@@ -1104,47 +1075,7 @@ export interface operations {
       };
     };
   };
-  AppTemplateWebEndpointsAuthenticationResetPasswordEndpoint: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        '*/*': components['schemas']['ResetPasswordRequest'];
-      };
-    };
-    responses: {
-      /** @description The password is changed */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Invalid request data, a wrong or expired code, or a weak password */
-      400: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-      /** @description Too many attempts from this address */
-      429: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          'application/problem+json': components['schemas']['ProblemDetails'];
-        };
-      };
-    };
-  };
-  AppTemplateWebEndpointsAuthenticationTokenEndpoint: {
+  AppTemplateWebEndpointsAuthenticationCreateTokenCreateTokenEndpoint: {
     parameters: {
       query?: never;
       header?: never;
@@ -1195,6 +1126,86 @@ export interface operations {
       };
       /** @description Too many attempts from this address */
       429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  AppTemplateWebEndpointsAuthenticationConfirmEmailConfirmEmailEndpoint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        '*/*': components['schemas']['ConfirmEmailRequest'];
+      };
+    };
+    responses: {
+      /** @description Confirmed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid request data, or a wrong or expired code */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Too many attempts from this address */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  AppTemplateWebEndpointsAuthenticationChangePasswordChangePasswordEndpoint: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        '*/*': components['schemas']['ChangePasswordRequest'];
+      };
+    };
+    responses: {
+      /** @description Changed; this session stays signed in */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Invalid request data, a wrong current password, or a weak one */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description Not signed in */
+      401: {
         headers: {
           [name: string]: unknown;
         };

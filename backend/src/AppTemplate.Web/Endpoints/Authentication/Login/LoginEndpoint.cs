@@ -1,14 +1,7 @@
 using AppTemplate.UseCases.Authentication.Login;
-using AppTemplate.UseCases.Constants;
 using AppTemplate.Web.Configurations;
 
-namespace AppTemplate.Web.Endpoints.Authentication;
-
-public sealed class LoginRequest
-{
-    public required string Email { get; set; }
-    public required string Password { get; set; }
-}
+namespace AppTemplate.Web.Endpoints.Authentication.Login;
 
 /// <summary>
 /// Signs in: Identity checks the credentials (with lockout) and sets its session cookie, which the
@@ -66,24 +59,5 @@ public class LoginEndpoint(IMediator mediator)
             cancellationToken
         );
         return result.ToNoContentResult();
-    }
-}
-
-public sealed class LoginValidator : Validator<LoginRequest>
-{
-    public LoginValidator()
-    {
-        RuleFor(x => x.Email).EmailAddress().WithMessage("The email address is invalid.");
-        RuleFor(x => x.Password)
-            .NotEmpty()
-            .WithMessage("The password is required.")
-            .MinimumLength(PasswordConstants.MinLength)
-            .WithMessage(
-                $"The password must be at least {PasswordConstants.MinLength} characters long."
-            )
-            .MaximumLength(PasswordConstants.MaxLength)
-            .WithMessage(
-                $"The current password must be at most {PasswordConstants.MaxLength} characters long."
-            );
     }
 }
