@@ -33,7 +33,9 @@ public class CreateTokenHandlerHandle
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBe(token);
-        await _identity.DidNotReceiveWithAnyArgs().SignInAsync(UserId.From(1), default);
+        await _identity
+            .DidNotReceiveWithAnyArgs()
+            .SignInAsync(UserId.From(1), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -42,7 +44,9 @@ public class CreateTokenHandlerHandle
         PasswordCheckReturns(Result.Unauthorized());
 
         (await CreateToken()).Status.ShouldBe(ResultStatus.Unauthorized);
-        await _tokens.DidNotReceiveWithAnyArgs().GetTokenAsync(UserId.From(1), default);
+        await _tokens
+            .DidNotReceiveWithAnyArgs()
+            .GetTokenAsync(UserId.From(1), TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -54,6 +58,8 @@ public class CreateTokenHandlerHandle
 
         result.Status.ShouldBe(ResultStatus.Forbidden);
         result.Errors.ShouldContain("Confirm your email address before signing in.");
-        await _tokens.DidNotReceiveWithAnyArgs().GetTokenAsync(UserId.From(1), default);
+        await _tokens
+            .DidNotReceiveWithAnyArgs()
+            .GetTokenAsync(UserId.From(1), TestContext.Current.CancellationToken);
     }
 }

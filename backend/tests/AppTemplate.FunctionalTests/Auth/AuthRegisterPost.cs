@@ -43,7 +43,8 @@ public class AuthRegisterPost(CustomWebApplicationFactory<Program> factory)
                         userId = int.Parse(link["userId"], CultureInfo.InvariantCulture),
                         code = link["code"],
                     }
-                )
+                ),
+                TestContext.Current.CancellationToken
             )
         ).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 

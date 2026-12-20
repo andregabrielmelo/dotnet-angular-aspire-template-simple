@@ -55,7 +55,7 @@ The AppHost is for local development ([ADR 002]({{< relref "architecture-decisio
 - **Data Protection keys** (which protect the confirmation and reset codes) are in the `data_protection_keys` table, so every instance shares them. Anyone who can read that table can forge codes; add `ProtectKeysWith...` (a certificate or key vault) if the database isn't trusted enough.
 - **Sign-out ends one browser's session.** A copied session cookie stays valid until it expires (14 days, sliding) or the account's security stamp changes (a password change or reset); see [ADR 015]({{< relref "architecture-decisions/adr-015-cookie-sessions-aspnetcore-identity" >}}). The Data Protection keys in Postgres also protect the cookie, so every instance accepts it.
 - **Rate limits are per instance.** The limiter is in memory; with several instances, each counts separately, so use a distributed limiter or limit at the edge (WAF, CDN), which also stops attacks spread over many addresses.
-- **Hide `/_test_url_cache_`.** FastEndpoints 8.3 maps it outside its pipeline, so it lists every route and endpoint type to anyone; block it at the host or move to FastEndpoints 8.4+ (ADR 012).
+- **Never set `FastEndpoints:ExposeTestUrlCache`.** With it `true`, FastEndpoints maps `/_test_url_cache_` outside its pipeline, listing every route and endpoint type to anyone. Since FastEndpoints 9 the route is off unless that setting is on, and the template sets it nowhere, so the route answers 404 (ADR 012).
 
 ## Logging
 

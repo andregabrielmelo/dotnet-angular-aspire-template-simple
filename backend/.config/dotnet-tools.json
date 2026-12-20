@@ -3,16 +3,23 @@
   "isRoot": true,
   "tools": {
     "csharpier": {
-      "version": "1.2.6",
+      "version": "1.4.2",
       "commands": [
         "csharpier"
       ],
       "rollForward": false
     },
     "dotnet-ef": {
-      "version": "10.0.3",
+      "version": "11.0.1",
       "commands": [
         "dotnet-ef"
+      ],
+      "rollForward": false
+    },
+    "aspire.cli": {
+      "version": "17.0.2",
+      "commands": [
+        "aspire"
       ],
       "rollForward": false
     }

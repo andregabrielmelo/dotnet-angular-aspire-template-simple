@@ -82,13 +82,11 @@ public static class RateLimitingConfigurations
                         }
                     );
 
-                    options.AddPolicy(
-                        AuthenticationPolicy,
-                        context =>
-                            FixedWindow(
-                                $"auth:{AddressPartition(context.Connection.RemoteIpAddress)}",
-                                settings.Value.AuthenticationPermitLimit
-                            )
+                    options.AddPolicy(AuthenticationPolicy, context =>
+                        FixedWindow(
+                            $"auth:{AddressPartition(context.Connection.RemoteIpAddress)}",
+                            settings.Value.AuthenticationPermitLimit
+                        )
                     );
 
                     options.OnRejected = async (rejected, cancellationToken) =>

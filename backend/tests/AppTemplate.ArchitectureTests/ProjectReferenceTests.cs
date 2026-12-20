@@ -32,8 +32,8 @@ public class ProjectReferenceTests
             "AppTemplate.ServiceDefaults",
         ],
         ["AppTemplate.ServiceDefaults"] = [],
-        // Aspire project resources, for local orchestration only (ADR 002).
-        ["AppTemplate.AppHost"] = ["AppTemplate.Web"],
+        // Adds the API by path (AddDotnetProject), so it references no project (ADR 002).
+        ["AppTemplate.AppHost"] = [],
     };
 
     public static TheoryData<string> SourceProjects()
