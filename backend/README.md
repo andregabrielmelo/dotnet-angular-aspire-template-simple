@@ -5,7 +5,7 @@
 ```bash
 dotnet run --project src/AppTemplate.AppHost   # starts Postgres, the API, and the frontend together
 dotnet build AppTemplate.slnx
-dotnet test AppTemplate.slnx                   # xUnit: AppTemplate.UnitTests + AppTemplate.FunctionalTests
+dotnet test AppTemplate.slnx --max-parallel-test-modules 1  # every test project, one at a time (Docker for most)
 dotnet csharpier check .                       # formatting, enforced in CI
 ```
 

@@ -1001,7 +1001,7 @@ Some tests need no changes:
 Run the [done-means checklist](https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/blob/main/AGENTS.md#13-done-means). From `backend/`:
 
 ```bash
-dotnet csharpier format . && dotnet build AppTemplate.slnx && dotnet test AppTemplate.slnx
+dotnet csharpier format . && dotnet build AppTemplate.slnx && dotnet test AppTemplate.slnx --max-parallel-test-modules 1
 ```
 
 From `frontend/`:

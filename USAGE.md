@@ -32,7 +32,7 @@ Delete the `User` feature once you no longer need it as a reference. For smaller
 | Task | Command |
 |---|---|
 | Run everything | `dotnet run --project backend/src/AppTemplate.AppHost` |
-| Backend tests | `dotnet test backend/AppTemplate.slnx` (functional tests need Docker or Podman) |
+| Backend tests | `dotnet test backend/AppTemplate.slnx --max-parallel-test-modules 1` (functional tests need Docker or Podman) |
 | Backend format check | `dotnet csharpier check .` (from `backend/`) |
 | New migration | see [backend/README.md](backend/README.md) |
 | Frontend dev server | `npm start` (from `frontend/`) |

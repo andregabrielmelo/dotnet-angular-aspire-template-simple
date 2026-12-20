@@ -161,7 +161,7 @@ Before calling a change finished, run what applies and report the actual results
 # backend/
 dotnet csharpier check .
 dotnet build AppTemplate.slnx
-dotnet test AppTemplate.slnx   # needs Docker (or Podman via DOCKER_HOST)
+dotnet test AppTemplate.slnx --max-parallel-test-modules 1   # one project at a time; needs Docker (or Podman via DOCKER_HOST)
 
 # frontend/
 npm run format:check               # npm run format to fix
