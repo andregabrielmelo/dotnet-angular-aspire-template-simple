@@ -45,15 +45,17 @@ Dependencies point inward: each project may use the ones listed above it, never 
 
 | Folder | Holds |
 |---|---|
-| `core/` | App-wide plumbing: `api/` (generated API types, base paths), `auth/` (current user, guards, the auth interceptor, the cross-tab refresh lock) |
-| `features/<feature>/` | Everything one feature owns: pages, its `<feature>-service.ts` (HTTP calls), its `<feature>-model.ts` (API types) |
-| `shared/` | Not there yet. Create it when two features need the same component or pipe |
+| `core/` | What the app runs on, by kind: `constants/` (`API_BASE`), `enums/` (`Permission`, `Theme`), `interceptors/` (the auth interceptor), `router/` (the guards, `safeReturnUrl`, `takeFragmentParams`), `services/` (`AuthService`, `CurrentUserService`, `ThemeService`), `types/` (the generated API types, `problem.ts`) |
+| `shared/` | What any feature reuses: `components/` (the layouts, the top bar, the data table, field errors), `validators/` (`fieldErrorsFrom`), `ui/` (Spartan's components) and `testing/` (spec helpers) |
+| `features/<feature>/` | Everything one feature owns: its `<feature>.routes.ts`, `pages/`, `components/`, `services/` (HTTP calls) and `types/` (API types) |
+
+The full tree and where a new file goes are in `.github/instructions/frontend.instructions.md` (ADR 032); `npm run lint` checks it.
 
 ## What happens to a request
 
 Saving your name on the profile page sends `PUT /api/users/7` with `{ "name": "Ada" }`. Here's its path, with the file that handles each step:
 
-1. **Angular.** `ProfilePage` calls `UsersService.update` (`features/users/users-service.ts`). The browser sends the session cookie by itself, and HttpClient adds the antiforgery token (`X-XSRF-TOKEN`, from the `XSRF-TOKEN` cookie). If the API answers 401 (the session ended), `auth-interceptor.ts` sends the user to sign in.
+1. **Angular.** `ProfilePage` calls `ProfileService.update` (`features/profile/services/profile-service.ts`). The browser sends the session cookie by itself, and HttpClient adds the antiforgery token (`X-XSRF-TOKEN`, from the `XSRF-TOKEN` cookie). If the API answers 401 (the session ended), `auth-interceptor.ts` sends the user to sign in.
 2. **Dev server proxy.** `frontend/proxy.conf.mjs` strips `/api` and forwards `PUT /users/7` to the API.
 3. **API middleware** (`Web/Configurations/MiddlewareConfigurations.cs`, in this order): forwarded headers (from a known proxy only), the HTTPS redirect, error handling, authentication (Identity's cookie, with its security stamp check), the rate limiter (by `user_id`, or by address), the antiforgery check for a signed-in session's unsafe requests, then authorization, which enforces the endpoint's `Permissions(...)`.
 4. **Endpoint.** FastEndpoints routes to `UpdateUserEndpoint` (`Web/Endpoints/Users/Update/`), binds `UpdateUserRequest`, and runs `UpdateUserValidator`, each in its own file in that folder. Invalid input stops here with a 400 (FastEndpoints' `ErrorResponse`). Otherwise the endpoint turns the request into an `UpdateUserCommand` and sends it.
@@ -94,7 +96,7 @@ To see this for yourself, run the app, open the Aspire dashboard's **Traces** ta
 
 | To change... | Look in |
 |---|---|
-| The sign-in and registration pages, and the account pages (confirm email, forgot and reset password) | `frontend/src/app/features/auth/`: `login-page/`, `register-page/`, the account pages, `resend-confirmation/` (shared by both), `auth-messages.ts` (error messages, safe `returnUrl`) and `account-service.ts` for the account flows; the change-password form in `features/profile/` |
+| The sign-in and registration pages, and the account pages (confirm email, forgot and reset password) | `frontend/src/app/features/auth/`: `pages/` (`login-page/`, `register-page/` and the account pages), `components/resend-confirmation/` (shared by two pages) and `services/account-service.ts` for the account flows; the change-password form in `features/profile/` |
 | Sign-in, registration and sign-out | `Web/Endpoints/Authentication/`, `UseCases/Authentication/`, `UseCases/Users/Register/` |
 | Email confirmation, password reset and change | the endpoints and use cases above, `Infrastructure/Identity/` (`IdentityService`, `IdentityResultExtensions`), `UseCases/Users/Register/RegisterUserHandler.cs` |
 | Rate limits | `Web/Configurations/RateLimitingConfigurations.cs` (the `authentication` policy, forwarded headers), the `RateLimiting` and `ForwardedHeaders` settings (`Web/Settings/`), ADR 014 |
@@ -103,7 +105,7 @@ To see this for yourself, run the app, open the Aspire dashboard's **Traces** ta
 | The session: cookie, claims, lifetime, stamp checks | the `ConfigureApplicationCookie` and `SecurityStampValidatorOptions` settings in `InfrastructureServiceExtensions`, `Infrastructure/Identity/ApplicationClaimsPrincipalFactory.cs`, `UseCases/Authorization/AppClaimTypes.cs`, `Web/Services/CurrentUser.cs`, ADR 015 |
 | CSRF: the antiforgery token | `Web/Configurations/AntiforgeryConfigurations.cs`, `Web/Endpoints/Authentication/GetAntiforgeryToken/GetAntiforgeryTokenEndpoint.cs`, `withXsrfConfiguration` in `frontend/src/app/app.config.ts` |
 | What's proxied to the API | `frontend/proxy.conf.mjs` |
-| Permissions, and which role has them | `UseCases/Authorization/Permission.cs` and `Role.cs` (smart enums), `frontend/src/app/core/auth/permissions.ts` |
+| Permissions, and which role has them | `UseCases/Authorization/Permission.cs` and `Role.cs` (smart enums), `frontend/src/app/core/enums/permissions.ts` |
 | Error responses | `Web/Extensions/ResultExtensions.cs`, `Web/Configurations/MiddlewareConfigurations.cs` |
 | Logging | `Web/Configurations/LoggerConfigs.cs`, the `Serilog` and `Logging` settings |
 | Settings and their validation | `Web/Configurations/OptionConfigurations.cs`, and the options class next to what uses it |
@@ -112,8 +114,8 @@ To see this for yourself, run the app, open the Aspire dashboard's **Traces** ta
 | Email | `Infrastructure/Email/`, the `Mailserver` settings |
 | Health checks | `ServiceDefaults/Extensions.cs`, `Infrastructure/InfrastructureServiceExtensions.cs` |
 | Which services run locally | `AppHost/AppHost.cs` |
-| The API contract the frontend uses | `backend/openapi/v1.json` and `frontend/src/app/core/api/api-types.ts`, both generated |
-| Frontend routes | `frontend/src/app/app.routes.ts` |
+| The API contract the frontend uses | `backend/openapi/v1.json` and `frontend/src/app/core/types/api-types.ts`, both generated |
+| Frontend routes | `frontend/src/app/app.routes.ts` (the layouts), and each feature's `<feature>.routes.ts` |
 | CI | `.github/workflows/` (see its `README.md`) |
 
 ## Naming

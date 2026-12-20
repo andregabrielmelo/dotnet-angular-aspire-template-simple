@@ -14,7 +14,7 @@ Short recipes for things that come up after the first feature. Each one lists th
 3. Protect the endpoint in the way that fits:
    - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/List/ListUsersEndpoint.cs`.
    - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return a `Forbidden` error that names the action, from the feature's `<Aggregate>Errors` (`UserErrors.CannotUpdateOthers`). See `UseCases/Users/Update/UpdateUserHandler.cs`.
-4. Add it to `frontend/src/app/core/auth/permissions.ts`, so the UI can hide what the user can't do.
+4. Add it to `frontend/src/app/core/enums/permissions.ts`, so the UI can hide what the user can't do.
 5. In functional tests, sign in with a role that has it and one that doesn't (`factory.CreateSignedInSessionAsync(Role.Admin)` and `factory.CreateSignedInSessionAsync()`), and test both. Add a case to `RolePermissionsFor` (unit tests) for the roles that get it. In text, write `Permission.X.Value`: its `ToString()` is the C# name.
 
 ## Make an endpoint public
@@ -215,7 +215,7 @@ In Development, migrations apply on startup. In production, run a migration bund
 1. Create the page in `features/<feature>/`, with its HTTP calls in the feature's service.
 2. Add a route in `app.routes.ts` with both guards: `canActivate: [authGuard, permissionGuard(Permission.X)]`. See the `users` route.
 3. Show the link only when it's allowed: in the component, `protected readonly canX = () => this.currentUser.hasPermission(Permission.X);`, then `@if (canX()) { ... }` in the template. See `features/home/home-page.ts`.
-4. Handle a 403 from the API anyway. The guard is a convenience, and the API is what enforces it (see `features/users/users-page.ts`).
+4. Handle a 403 from the API anyway. The guard is a convenience, and the API is what enforces it (see `features/users/pages/user-list-page/user-list-page.ts`).
 
 ## Call the API from a script or an app
 
