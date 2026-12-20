@@ -43,7 +43,7 @@ ASP.NET Core Identity provides all of them, maintained and tested. The [FastEndp
   - Codes are Identity's, protected with Data Protection and Base64Url-encoded as Identity's own endpoints do.
   - **The key ring lives in Postgres** (`PersistKeysToDbContext`, the `data_protection_keys` table, application name `AppTemplate`), so a link stays valid after a restart and on every instance.
   - They are emailed by `AccountEmailSender`, Identity's `IEmailSender<TUser>` over the application's MailKit sender.
-  - `AccountLinks:ClientUrl` (required) is the web app the links open; the AppHost sets it to the Angular app.
+  - `AccountLinks:ClientUrl` (required) is the web app the links open; the AppHost sets it to the Angular app. (Now `WebApp:Url`; see the update below.)
 - **Ending sessions:** a password change or reset changes the account's security stamp, and Identity's `SecurityStampValidator` ends every other session within 30 minutes (its default interval). `POST /auth/change-password` reissues the cookie of the device that changed it (ADR 015).
 
 ## Consequences
@@ -57,3 +57,6 @@ ASP.NET Core Identity provides all of them, maintained and tested. The [FastEndp
 - **Tests:**
   - The integration tests cover account creation (a refused account, a concurrent race), adding roles, confirming without an email, lockout, codes and the cascade on a real Postgres, and that a code made by one service provider is accepted by another (`AccountCodeProtection`). Identity's token provider reads the system clock, so the one-day code lifespan is checked as configuration, not by moving time.
   - The functional tests drive confirmation, reset and change password through the real endpoints. They lower PBKDF2's iteration count to stay fast.
+
+## Update (2026-12-20): `WebApp:Url`
+`AccountLinks` became `WebApp` (`WebAppSettings`, Infrastructure): `WebApp:Url` is the web app the links open, and `WebAppSettings.Link(path)` builds them. The confirmation and reset paths are constants in `IdentityService`, since the Angular routes don't change per deployment. The URL still comes only from configuration, never from the request's `Host` or `Origin`.

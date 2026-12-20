@@ -13,7 +13,7 @@ Dependencies point inward: Core ← UseCases ← Infrastructure ← Web, with th
 
 ## REPR endpoints
 
-One class per endpoint, with its Request, the Endpoint and its Response together (and its validator in the same file), instead of controllers with many actions: `Web/Endpoints/<Feature>/`, on [FastEndpoints](https://fast-endpoints.com/). [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}), [DevIQ: REPR](https://deviq.com/design-patterns/repr-design-pattern).
+One class per endpoint, with its own Request, validator and Response in a folder of its own, instead of controllers with many actions: `Web/Endpoints/<Feature>/<Verb>/` ([ADR 026]({{< relref "architecture-decisions/adr-026-a-folder-per-endpoint" >}})), on [FastEndpoints](https://fast-endpoints.com/). [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}), [DevIQ: REPR](https://deviq.com/design-patterns/repr-design-pattern).
 
 ## Mediator, commands and queries
 
@@ -41,7 +41,7 @@ Closed sets with behavior are [Ardalis.SmartEnum](https://github.com/ardalis/Sma
 
 ## Domain events
 
-An aggregate records what happened (`RegisterDomainEvent`), and handlers react after `SaveChanges` succeeds (`Infrastructure/Data/EventDispatchInterceptor`, `MediatorDomainEventDispatcher`). A handler that needs only Core lives next to its aggregate (`Core/Aggregates/UserAggregate/Handlers`); one that needs a port lives in UseCases. Best-effort and in-process: see [Transactions and side effects]({{< relref "design-decisions#transactions-and-side-effects" >}}). [DevIQ: Domain events](https://deviq.com/design-patterns/domain-events-pattern).
+An aggregate records what happened (`RegisterDomainEvent`), and handlers react after `SaveChanges` succeeds (`Infrastructure/Data/Interceptors/EventDispatchInterceptor`, `MediatorDomainEventDispatcher`). A handler that needs only Core lives next to its aggregate (`Core/Aggregates/UserAggregate/Handlers`); one that needs a port lives in UseCases. Best-effort and in-process: see [Transactions and side effects]({{< relref "design-decisions#transactions-and-side-effects" >}}). [DevIQ: Domain events](https://deviq.com/design-patterns/domain-events-pattern).
 
 ## Ports and adapters
 

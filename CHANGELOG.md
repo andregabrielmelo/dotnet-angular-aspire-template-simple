@@ -9,6 +9,12 @@ All notable changes to **this template** are documented here (not changes to pro
 - Bearer tokens for non-browser clients: `POST /auth/token`, accepted next to the session cookie (ADR 018), after NimblePros/eShopOnWeb's token service.
 - `DomainExceptionMiddleware`: a business rule an aggregate refuses is a `DomainException`, answered with 409 (ADR 022).
 - `EmailAddress.TryCreate`, and handlers that answer an email the request validator let through but the value object refuses with a 400 (ADR 023).
+- `GET /users` sorts (`sort=name`, `sort=-name`) and searches names ignoring case and accents (`q`), before paging (ADR 027), with the `unaccent` extension.
+- `IHasTimestamps` and `TimestampInterceptor`: `User` gets an `UpdatedAtUtc`, set with `CreatedAtUtc` on every save, also when only its phone number changes.
+- `ForwardedHeaders:KnownNetworks`, for a proxy without a fixed address.
+- `ApplicationDatabaseContextFactory`, so EF's tools build the context without starting the API.
+- `CodeStyleTests`: no empty property pattern to null-check (`x is { } y`).
+- Docs: "Designing the API" (ADR 025).
 - Signed-in requests tag their trace with `user.id` and their logs with `UserId` (`UserContextEnrichmentMiddleware`).
 - `scripts/BuildTestFormat.cs`: runs every CI check locally, with a pass/fail summary.
 - A Playwright browser test on the shared AppHost (`AppTemplate.AspireTests/EndToEnd`).
@@ -22,5 +28,11 @@ All notable changes to **this template** are documented here (not changes to pro
 - Results are C# 15 unions from `Redakas.Results`, replacing Ardalis.Result. Errors are ready-made values in UseCases (`UserErrors`, `AccountErrors`), with no codes and no request fields, so a use case's 400 has a `detail` and no `errors` (ADR 021).
 - Every layer logs through `ILogger<T>`, and the per-request logs are source-generated (`Web/Logging/LogMessages`), replacing `ILoggerAdapter<T>` (ADR 024).
 - A failed confirmation or reset email is logged, and the request still succeeds.
+- Each endpoint has its own folder with its own request, validator and mapper, one type per file (`Web/Endpoints/<Feature>/<Verb>/`), and use case types start with their folder's verb (ADR 026). OpenAPI operation ids changed with the namespaces; schema names didn't.
+- The API reference (`/openapi/v1.json` and Scalar at `/scalar/v1`) is public in every environment; Swagger UI stays Development only (ADR 028).
+- The JWT signing key is always required: the AppHost generates its `jwt-signing-key` parameter when none is set, and `DevelopmentJwtSigningKey` is gone.
+- `AccountLinks:ClientUrl` is now `WebApp:Url` (`WebAppSettings`).
+- The event dispatch and timestamp interceptors live in `Infrastructure/Data/Interceptors/`, and the Vogen converters in `Data/Converters/`.
+- Functional tests cache through one shared Testcontainers Redis (`RedisTestCache`).
 
 [Unreleased]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/commits/main
