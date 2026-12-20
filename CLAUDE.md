@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The agent-neutral rules (layer boundaries, endpoint and use case conventions, testing, the done-means checklist) live in [`AGENTS.md`](AGENTS.md), with path-specific rules in `.github/instructions/`. Follow them; this file adds commands and a detailed architecture tour, and must not contradict them.
 
+Claude Code's own recipes and checklists live in `.claude/rules/`, each loaded when you work on the paths it names: `backend-conventions.md` (where code goes, naming, dependency injection, options), `endpoints.md`, `use-cases.md`, `results-and-exceptions.md`, `domain-model.md` (aggregates, relations, value objects, domain services), `persistence.md` (tables, configurations, migrations), `testing.md` and `frontend.md`. They extend AGENTS.md and link to the ADRs; when they disagree, AGENTS.md wins, so fix the rule.
+
+Follow the design principles in `AGENTS.md` (KISS, YAGNI, DRY, SOLID, CQS, and how to choose when they collide; explained in `docs/content/principles.md`). When two designs both work, choose the simpler one and say which principle decided it.
+
 ## What this is
 
 A GitHub **template repository** for starting new full-stack projects: a Clean Architecture .NET backend, an Angular frontend, and .NET Aspire orchestrating both locally. It is not a sample app - the `User` feature is a deliberate end-to-end reference slice (Core → UseCases → Infrastructure → Web) to copy the shape of when adding a real feature, then delete once no longer needed as a reference.

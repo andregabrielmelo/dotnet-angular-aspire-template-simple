@@ -16,7 +16,7 @@ A map of the repository for your first hour in it: where things live, what happe
 | `docs/` | This documentation site (Hugo) |
 | `scripts/` | `rename-template.sh` (run once, when starting a project) and `export-openapi.sh` (after changing the API) |
 | `.github/` | CI workflows, Dependabot, and path-specific instructions for agents |
-| `AGENTS.md`, `CLAUDE.md` | Rules and commands for coding agents. Worth reading for people too |
+| `AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.github/instructions/` | Rules, recipes and commands for coding agents. Worth reading for people too |
 
 ### Backend projects (`backend/src/`)
 

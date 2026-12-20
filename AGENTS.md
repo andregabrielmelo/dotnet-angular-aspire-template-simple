@@ -2,7 +2,7 @@
 
 The canonical rules for any coding agent (Claude Code, GitHub Copilot, Cursor, Codex and so on) working in this repository. Agent-specific files such as `CLAUDE.md` add tool-specific detail and point here. They must not contradict this file.
 
-Commands, project layout and the full architecture overview are in [`CLAUDE.md`](CLAUDE.md). The reasons behind the design are in [`docs/content/design-decisions.md`](docs/content/design-decisions.md) and the [ADRs](docs/content/architecture-decisions/). Path-specific rules are in [`.github/instructions/`](.github/instructions/).
+Commands, project layout and the full architecture overview are in [`CLAUDE.md`](CLAUDE.md). The reasons behind the design are in [`docs/content/design-decisions.md`](docs/content/design-decisions.md) and the [ADRs](docs/content/architecture-decisions/). Path-specific rules are in [`.github/instructions/`](.github/instructions/), and Claude Code's recipes and checklists in [`.claude/rules/`](.claude/rules/), which extend this file.
 
 ## 1. Before changing anything
 
@@ -14,6 +14,19 @@ Commands, project layout and the full architecture overview are in [`CLAUDE.md`]
 - Copy the shape of the `User` feature: `Core/Aggregates/UserAggregate`, then `UseCases/Users/<Verb>/`, then `Web/Endpoints/Users/<Verb>/`. It is the executable reference for every layer.
 - Look at the related tests, DI registrations (`Web/Configurations/`, `Infrastructure/InfrastructureServiceExtensions.cs`) and configuration before creating something new.
 - Keep changes small and focused. Don't refactor unrelated code while implementing a feature.
+
+## Design principles ([Principles](docs/content/principles.md))
+
+Follow these in every change; when two designs both work, choose the simpler one and say which principle decided it.
+
+- **KISS:** the simplest design that meets today's requirement. Plain code over a pattern, and a loop over a library, until the simple version actually hurts.
+- **YAGNI:** no speculative columns, ports, options, extension points or generic helpers. Build them when a real requirement or a second case arrives.
+- **DRY:** one home for each piece of *knowledge* (a rule, a limit, a message), not for each look-alike line. Tolerate a second copy and extract on the third, or on the second when the copies must change together.
+- **SOLID, as Clean Architecture applies it:** one reason to change per class; ports only at real boundaries (database, email, clock, identity); small interfaces; no inheritance between endpoints or handlers.
+- **CQS:** a method either changes state or answers a question. Aggregate actions return `void`, never `this`.
+- **Fail fast:** throw (`Guard.Against`) for programming errors no input can cause, and a value object throws when it's built from an invalid value ([ADR 023](docs/content/architecture-decisions/adr-023-value-objects-throw.md)), so check user input with `TryCreate` first; an aggregate throws a `DomainException` for a business rule it refuses ([ADR 022](docs/content/architecture-decisions/adr-022-aggregates-throw-domain-exceptions.md)); everything else a user can cause is an `Error` in a `Result`.
+- **Protect invariants where they live:** the domain enforces its own rules even when a request validator repeats them. This is the one place duplication is expected.
+- **When principles collide:** correctness and security first; then KISS and YAGNI; DRY yields to KISS when removing a duplicate needs flags or parameters, and to YAGNI when the second case is only predicted; OCP yields to YAGNI. Explain a deliberate exception in a comment, an ADR or the relevant guide.
 
 ## 2. Architecture boundaries ([ADR 001](docs/content/architecture-decisions/adr-001-clean-architecture-layering.md))
 
@@ -69,6 +82,7 @@ Dependencies point inward:
 
 - Domain logic is independent of HTTP, EF Core, Angular and providers.
 - Aggregates protect their own invariants. No public setters that bypass them.
+- An aggregate's action returns `void`, never `this` (CQS): `User.UpdateName`.
 - IDs and primitives with a real invariant are Vogen value objects with a `Validate` method. Register EF conversions centrally in `Infrastructure/Data/Converters/VogenEfCoreConverters.cs`. Entity IDs are database identities: `ValueGeneratedOnAdd().HasVogenConversion()` in their `IEntityTypeConfiguration`, with `deserializationStrictness: DeserializationStrictness.AllowAnything` on the ID, since EF's temporary keys are negative. The domain `User` is the profile; credentials belong to its Identity account, never on the aggregate.
 - An entity that records when it was created and last changed implements `IHasTimestamps` (`Core/Interfaces`), with `CreatedAtUtc` and `UpdatedAtUtc` behind private setters, as `User` does. `TimestampInterceptor` (Infrastructure) sets them on every save, the root's included when only an entity inside its aggregate changed. Never set them in the domain or a handler.
 - Plain DTOs and projections (`UserDto`, `UserRecord`) stay plain. Don't wrap everything.
