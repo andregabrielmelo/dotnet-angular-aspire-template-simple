@@ -6,6 +6,8 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Added
 
+- Email templates in Liquid (ADR 029): an email is an `IEmail` record rendered by `LiquidEmailRenderer` (Fluid) from its `Subject`, `Text` and `Html` files and a shared layout, and sent with both bodies.
+- SMTP login: `Mailserver:Username`, `Password` and `Security`, with startup validation that a password only travels over TLS, and the matching `mailserver-*` AppHost parameters.
 - Bearer tokens for non-browser clients: `POST /auth/token`, accepted next to the session cookie (ADR 018), after NimblePros/eShopOnWeb's token service.
 - `DomainExceptionMiddleware`: a business rule an aggregate refuses is a `DomainException`, answered with 409 (ADR 022).
 - `EmailAddress.TryCreate`, and handlers that answer an email the request validator let through but the value object refuses with a 400 (ADR 023).
@@ -24,6 +26,8 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Changed
 
+- The confirmation and reset links carry their code in the fragment (`/auth/confirm-email#userId=…&code=…`), never the query string, and the pages clear it from the address. `AccountEmailSender` is gone (ADR 029).
+- `IEmailSender` sends an `IEmail` template, or a message given whole with a text and an optional HTML body.
 - The base types and domain event dispatch come from the `Redakas.SharedKernel` package, and the `AppTemplate.SharedKernel` project and its persistence exceptions are gone (ADR 020).
 - Results are C# 15 unions from `Redakas.Results`, replacing Ardalis.Result. Errors are ready-made values in UseCases (`UserErrors`, `AccountErrors`), with no codes and no request fields, so a use case's 400 has a `detail` and no `errors` (ADR 021).
 - Every layer logs through `ILogger<T>`, and the per-request logs are source-generated (`Web/Logging/LogMessages`), replacing `ILoggerAdapter<T>` (ADR 024).
