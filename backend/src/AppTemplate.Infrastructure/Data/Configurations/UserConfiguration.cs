@@ -22,9 +22,6 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(UserName.MaxLength)
             .IsRequired();
 
-        // Set by Postgres on insert (EF leaves the column out while the value is unset).
-        builder.Property(entity => entity.CreatedAtUtc).HasDefaultValueSql("now()");
-
         builder.OwnsOne(builder => builder.PhoneNumber);
     }
 }

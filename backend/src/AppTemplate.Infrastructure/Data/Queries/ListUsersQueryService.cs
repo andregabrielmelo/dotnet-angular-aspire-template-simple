@@ -22,7 +22,7 @@ public class ListUsersQueryService(ApplicationDatabaseContext db) : IListUsersQu
             // EF Core materializes User from this SQL, so it must return every mapped column
             // (snake_case names, see UseSnakeCaseNamingConvention) - not just the projected ones.
             .UserProfiles.FromSqlRaw(
-                "SELECT id, name, created_at_utc, phone_number_country_code, phone_number_number, phone_number_extension FROM users"
+                "SELECT id, name, created_at_utc, updated_at_utc, phone_number_country_code, phone_number_number, phone_number_extension FROM users"
             )
             .OrderBy(c => c.Id)
             .Skip((page - 1) * perPage)

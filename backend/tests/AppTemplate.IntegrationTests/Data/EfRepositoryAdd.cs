@@ -32,23 +32,6 @@ public class EfRepositoryAdd(PostgresDatabaseFixture database) : BaseEfRepoTestF
     }
 
     [Fact]
-    public async Task SetsCreatedAtUtcFromTheDatabaseClock()
-    {
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var before = DateTimeOffset.UtcNow.AddMinutes(-1);
-        var user = NewUser();
-
-        await GetRepository<User>().AddAsync(user, cancellationToken);
-
-        using var scope = NewScope();
-        var stored = await scope
-            .ServiceProvider.GetRequiredService<ApplicationDatabaseContext>()
-            .UserProfiles.AsNoTracking()
-            .SingleAsync(saved => saved.Id == user.Id, cancellationToken);
-        stored.CreatedAtUtc.ShouldBeInRange(before, DateTimeOffset.UtcNow.AddMinutes(1));
-    }
-
-    [Fact]
     public async Task RoundTripsThePhoneNumberAsAnOwnedType()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
