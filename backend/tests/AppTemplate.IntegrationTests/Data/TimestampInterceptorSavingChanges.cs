@@ -1,7 +1,7 @@
 namespace AppTemplate.IntegrationTests.Data;
 
 /// <summary>
-/// <c>TimestampInterceptor</c> sets <see cref="IHasTimestamps"/> before each save, and moves an
+/// <c>TimestampInterceptor</c> sets <see cref="AppTemplate.Core.Interfaces.IHasTimestamps"/> before each save, and moves an
 /// aggregate root's <c>UpdatedAtUtc</c> when only an entity inside it changed (the user's phone
 /// number, an owned entity).
 /// </summary>

@@ -29,7 +29,7 @@ Dependencies point inward: each project may use the ones listed above it, never 
 | `AppTemplate.Infrastructure` | How it's done: EF Core and Postgres, repository and query-service implementations, ASP.NET Core Identity for accounts, email over SMTP | `Data/Queries/ListUsersQueryService.cs` |
 | `AppTemplate.Web` | The HTTP API: endpoints, validation, authentication, error responses, and the composition root (`Program.cs`, `Configurations/`) | `Endpoints/Users/Update/UpdateUserEndpoint.cs` |
 | `AppTemplate.ServiceDefaults` | Shared by every host: OpenTelemetry (logs, traces, metrics), health checks, service discovery | `Extensions.cs` |
-| `AppTemplate.AppHost` | Local development only: starts Postgres, Mailpit (`Development` only), the API and Angular together | `AppHost.cs` |
+| `AppTemplate.AppHost` | Starts Postgres, Redis, Mailpit, the API and Angular together locally, and publishes the production Docker Compose file with its gateway (ADR 033) | `AppHost.cs`, `Extensions/` |
 
 ### Tests (`backend/tests/`)
 
@@ -113,7 +113,8 @@ To see this for yourself, run the app, open the Aspire dashboard's **Traces** ta
 | Seed data (Development only) | `Infrastructure/Data/SeedData.cs` |
 | Email | `Infrastructure/Email/`, the `Mailserver` settings |
 | Health checks | `ServiceDefaults/Extensions.cs`, `Infrastructure/InfrastructureServiceExtensions.cs` |
-| Which services run locally | `AppHost/AppHost.cs` |
+| Which services run locally, and in production | `AppHost/AppHost.cs` (and `Extensions/GatewayExtensions.cs` for the gateway's routes and headers) |
+| The server's reverse proxy and deploy script | `deploy/nginx/`, `deploy/server/deploy.sh` |
 | The API contract the frontend uses | `backend/openapi/v1.json` and `frontend/src/app/core/types/api-types.ts`, both generated |
 | Frontend routes | `frontend/src/app/app.routes.ts` (the layouts), and each feature's `<feature>.routes.ts` |
 | CI | `.github/workflows/` (see its `README.md`) |

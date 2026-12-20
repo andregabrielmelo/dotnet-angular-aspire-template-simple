@@ -865,14 +865,25 @@
         "resolved": "18.1.0",
         "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
       },
+      "Yarp.ReverseProxy": {
+        "type": "Transitive",
+        "resolved": "2.3.0",
+        "contentHash": "gxtkN3a+9biu9V9Zd5NaTO6VZWXAnS2mhQ0R/VXmSPoTuiQNZsakKikrKpDtKxrL5nUYzbRsHtl40WNq+ZBKKg==",
+        "dependencies": {
+          "System.IO.Hashing": "8.0.0"
+        }
+      },
       "apptemplate.apphost": {
         "type": "Project",
         "dependencies": {
           "Aspire.Hosting.AppHost": "[17.0.2, )",
+          "Aspire.Hosting.Docker": "[17.0.2, )",
           "Aspire.Hosting.Dotnet": "[17.0.2, )",
+          "Aspire.Hosting.EntityFrameworkCore": "[17.0.2-preview.1.26615.6, )",
           "Aspire.Hosting.JavaScript": "[17.0.2, )",
           "Aspire.Hosting.PostgreSQL": "[17.0.2, )",
           "Aspire.Hosting.Redis": "[17.0.2, )",
+          "Aspire.Hosting.Yarp": "[17.0.2, )",
           "CommunityToolkit.Aspire.Hosting.MailPit": "[17.0.0, )"
         }
       },
@@ -909,11 +920,77 @@
           "YamlDotNet": "18.1.0"
         }
       },
+      "Aspire.Hosting.Docker": {
+        "type": "CentralTransitive",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "/T2Rn3knAec/28H/ju45lwje5GrsONsOXgSBtt/+rWe/dCW6PpRiu+K2dbu2h3t1j5bNc4P/ajkTxWuBl3H2Lw==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting": "17.0.2",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0"
+        }
+      },
       "Aspire.Hosting.Dotnet": {
         "type": "CentralTransitive",
         "requested": "[17.0.2, )",
         "resolved": "17.0.2",
         "contentHash": "JS2VlM0ONn+X7CTcwdSckbkIc+z6TI7GzjZmVA2vkNJDxwry1JwIexc2rke1/LS+nAxAbZHMd6UAvADZHY3haw==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting": "17.0.2",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0"
+        }
+      },
+      "Aspire.Hosting.EntityFrameworkCore": {
+        "type": "CentralTransitive",
+        "requested": "[17.0.2-preview.1.26615.6, )",
+        "resolved": "17.0.2-preview.1.26615.6",
+        "contentHash": "1xlSk6KiirwngNmgJfOHiBrqWC+UBNpf48y+ULeYKTb4CXlPE3sFu3625GKBlvE6t3S8pWIV4fF8gudtgExRQQ==",
         "dependencies": {
           "AspNetCore.HealthChecks.Uris": "9.0.0",
           "Aspire.Hosting": "17.0.2",
@@ -1042,6 +1119,40 @@
           "StreamJsonRpc": "2.25.29",
           "System.IO.Hashing": "10.0.15",
           "YamlDotNet": "18.1.0"
+        }
+      },
+      "Aspire.Hosting.Yarp": {
+        "type": "CentralTransitive",
+        "requested": "[17.0.2, )",
+        "resolved": "17.0.2",
+        "contentHash": "xw/0TNDrFyp8N3rj9bbCBbgDINDNTpg41n55lfUmnFg7FuMdvUUo+ni+UhJxWAwnwc2GoB2ltEgqABYGV8GtJw==",
+        "dependencies": {
+          "AspNetCore.HealthChecks.Uris": "9.0.0",
+          "Aspire.Hosting": "17.0.2",
+          "Google.Protobuf": "3.36.1",
+          "Grpc.AspNetCore": "2.83.0",
+          "Grpc.Net.ClientFactory": "2.83.0",
+          "Grpc.Tools": "2.83.0",
+          "Hex1b": "0.173.0",
+          "KubernetesClient": "19.0.2",
+          "MessagePack": "2.5.307",
+          "Microsoft.Extensions.Configuration.Binder": "10.0.15",
+          "Microsoft.Extensions.Configuration.EnvironmentVariables": "10.0.15",
+          "Microsoft.Extensions.Diagnostics.HealthChecks": "10.0.15",
+          "Microsoft.Extensions.FileSystemGlobbing": "10.0.15",
+          "Microsoft.Extensions.Hosting": "10.0.15",
+          "Microsoft.Extensions.Http": "10.0.15",
+          "Microsoft.Extensions.Logging": "10.0.15",
+          "ModelContextProtocol": "1.4.1",
+          "Newtonsoft.Json": "13.0.4",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "1.18.0",
+          "OpenTelemetry.Extensions.Hosting": "1.18.0",
+          "Polly.Core": "8.7.0",
+          "Semver": "3.0.0",
+          "StreamJsonRpc": "2.25.29",
+          "System.IO.Hashing": "10.0.15",
+          "YamlDotNet": "18.1.0",
+          "Yarp.ReverseProxy": "2.3.0"
         }
       },
       "CommunityToolkit.Aspire.Hosting.MailPit": {

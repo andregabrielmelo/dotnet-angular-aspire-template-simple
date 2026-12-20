@@ -9,8 +9,8 @@ public static class MiddlewareConfigurations
 
     public static async Task<IApplicationBuilder> UseAppMiddleware(this WebApplication app)
     {
-        // First: the client address and scheme from a known proxy (ForwardedHeadersSettings),
-        // before anything reads them.
+        // First: the client address, scheme and path prefix (/api behind the gateway and the Angular
+        // proxy) from a known proxy (ForwardedHeadersSettings), before anything reads them.
         app.UseForwardedHeaders();
 
         // Every request is HTTPS (ADR 016): the API listens on HTTPS only, and behind a host that
@@ -45,7 +45,7 @@ public static class MiddlewareConfigurations
         // The API reference is public in every environment (ADR 028): the API serves a public web
         // app, which already shows every route it calls, and the reference documents them. The
         // document and Scalar's page are anonymous; calls made from the page still need a session
-        // or a bearer token.
+        // or a bearer token. Behind a prefix, the forwarded PathBase keeps their links under it.
         app.UseOpenApi(options => options.Path = OpenApiDocumentPath);
         app.MapScalarApiReference(options =>
             {

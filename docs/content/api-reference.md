@@ -22,7 +22,7 @@ Non-nullable properties are marked `required` (`RequireNonNullablePropertiesSche
 
 ## Browsing it
 
-All three are wired up in `MiddlewareConfigurations.UseAppMiddleware`. The document and Scalar are public in every environment, and Swagger UI is Development only ([ADR 028]({{< relref "architecture-decisions/adr-028-public-api-reference-and-committed-contract" >}})):
+All three are wired up in `MiddlewareConfigurations.UseAppMiddleware`. Behind the `/api` prefix (the Angular dev proxy, the published gateway) they're at `/api/scalar/v1` and so on: the proxy sends `X-Forwarded-Prefix: /api`, which the API trusts from its known proxies and uses as its `PathBase`, so their links stay under the prefix. Scalar's page runs an inline script, so the gateway gives `/api/scalar/` its own Content Security Policy, and every other route keeps the app's strict one. The document and Scalar are public in every environment, and Swagger UI is Development only ([ADR 028]({{< relref "architecture-decisions/adr-028-public-api-reference-and-committed-contract" >}})):
 
 - **[Scalar](https://scalar.com/)** at `/scalar/v1` - the recommended interactive reference (try-it-out, code samples).
 - **Swagger UI** at `/swagger` - the more traditional alternative, in Development only.

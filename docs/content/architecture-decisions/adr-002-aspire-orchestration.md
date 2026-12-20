@@ -6,7 +6,7 @@ weight: 20
 # ADR 002: .NET Aspire for local orchestration
 
 ## Status
-Accepted
+Accepted. Superseded in part by [ADR 033]({{< relref "architecture-decisions/adr-033-compose-deployment" >}}): Aspire also publishes the production deployment, a Docker Compose file, whose migrations run as a bundle ([ADR 034]({{< relref "architecture-decisions/adr-034-migrations-as-a-bundle" >}})).
 
 **Update (2026-12-17, Aspire 17):** the AppHost is a plain `Microsoft.NET.Sdk` project with the `Aspire.Hosting.AppHost` package, since Aspire 17 deprecates `Aspire.AppHost.Sdk` (ASPIRE012). It adds the API by path with `AddDotnetProject` (`Aspire.Hosting.Dotnet`) and references no project, and its build takes the dashboard and DCP from the Aspire CLI bundle (an `aspire` on the PATH, or else `dnx aspire.cli@<version>`, which comes with the .NET SDK).
 
