@@ -4,6 +4,16 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-20
+
+### Fixed
+
+- `main` builds again: resolving the conflict when `main` was merged into `release/2.0.0` kept 1.2.1's signature of `IdentityService`'s private `SendEmailConfirmationAsync`, without the `CancellationToken` its body and callers use, so 2.0.0 didn't compile.
+
+## [2.0.0] - 2026-12-20
+
+Breaking for code built on 1.x: .NET 11 and Aspire 17, the shared kernel and results from the `Redakas.SharedKernel` and `Redakas.Results` packages, a folder per endpoint with renamed use case types, the JWT key always required and `AccountLinks:ClientUrl` renamed to `WebApp:Url`, account email links with their codes in the fragment, and the frontend's new folders (`core/types/api-types.ts`). The ADRs named below say why.
+
 ### Added
 
 - Claude Code rules in `.claude/rules/`, each loaded for the paths it names: backend conventions, endpoints, use cases, results and exceptions, the domain model, persistence, testing and the frontend, with steps and checklists built on the `User` slice.
@@ -15,7 +25,6 @@ All notable changes to **this template** are documented here (not changes to pro
 - Signal Forms (ADR 031): every error of a field is listed under it (`<app-field-errors>`), the API's 400 field errors included (`fieldErrorsFrom`); other failures show the API's `detail` through `problemMessage`.
 - Email templates in Liquid (ADR 029): an email is an `IEmail` record rendered by `LiquidEmailRenderer` (Fluid) from its `Subject`, `Text` and `Html` files and a shared layout, and sent with both bodies.
 - SMTP login: `Mailserver:Username`, `Password` and `Security`, with startup validation that a password only travels over TLS, and the matching `mailserver-*` AppHost parameters.
-- Bearer tokens for non-browser clients: `POST /auth/token`, accepted next to the session cookie (ADR 018), after NimblePros/eShopOnWeb's token service.
 - `DomainExceptionMiddleware`: a business rule an aggregate refuses is a `DomainException`, answered with 409 (ADR 022).
 - `EmailAddress.TryCreate`, and handlers that answer an email the request validator let through but the value object refuses with a 400 (ADR 023).
 - `GET /users` sorts (`sort=name`, `sort=-name`) and searches names ignoring case and accents (`q`), before paging (ADR 027), with the `unaccent` extension.
@@ -24,12 +33,6 @@ All notable changes to **this template** are documented here (not changes to pro
 - `ApplicationDatabaseContextFactory`, so EF's tools build the context without starting the API.
 - `CodeStyleTests`: no empty property pattern to null-check (`x is { } y`).
 - Docs: "Designing the API" (ADR 025).
-- Signed-in requests tag their trace with `user.id` and their logs with `UserId` (`UserContextEnrichmentMiddleware`).
-- `scripts/BuildTestFormat.cs`: runs every CI check locally, with a pass/fail summary.
-- A Playwright browser test on the shared AppHost (`AppTemplate.AspireTests/EndToEnd`).
-- A dev container (`.devcontainer/`).
-- Docs: a patterns page and an FAQ.
-- Derived from [dotnet-angular-aspire-template](https://github.com/andregabrielmelo/dotnet-angular-aspire-template) at commit 84209d9, keeping the features most projects use. The removed features (background jobs, outbox and inbox, auditing, caching, file storage, ETags, API versioning, third-party sign-in, the custom password reset endpoint, business metrics and the end-to-end tests) remain in that repository.
 
 ### Changed
 
@@ -49,4 +52,22 @@ All notable changes to **this template** are documented here (not changes to pro
 - The event dispatch and timestamp interceptors live in `Infrastructure/Data/Interceptors/`, and the Vogen converters in `Data/Converters/`.
 - Functional tests cache through one shared Testcontainers Redis (`RedisTestCache`).
 
-[Unreleased]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/commits/main
+## [1.2.1] - 2026-11-17
+
+Releases 1.0.0 (2026-11-12) to 1.2.1 were made without changelog sections of their own; this is everything up to 1.2.1.
+
+### Added
+
+- Bearer tokens for non-browser clients: `POST /auth/token`, accepted next to the session cookie (ADR 018), after NimblePros/eShopOnWeb's token service.
+- `ILoggerAdapter<T>` and `LoggerAdapter<T>`: every layer logs through the adapter, and Core and UseCases no longer reference `Microsoft.Extensions.Logging`.
+- Signed-in requests tag their trace with `user.id` and their logs with `UserId` (`UserContextEnrichmentMiddleware`).
+- `scripts/BuildTestFormat.cs`: runs every CI check locally, with a pass/fail summary.
+- A Playwright browser test on the shared AppHost (`AppTemplate.AspireTests/EndToEnd`).
+- A dev container (`.devcontainer/`).
+- Docs: a patterns page and an FAQ.
+- Derived from [dotnet-angular-aspire-template](https://github.com/andregabrielmelo/dotnet-angular-aspire-template) at commit 84209d9, keeping the features most projects use. The removed features (background jobs, outbox and inbox, auditing, caching, file storage, ETags, API versioning, third-party sign-in, the custom password reset endpoint, business metrics and the end-to-end tests) remain in that repository.
+
+[Unreleased]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/v2.0.0...v2.0.1
+[2.0.0]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/e7d6364...v2.0.0
+[1.2.1]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/tree/e7d6364
