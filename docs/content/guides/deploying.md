@@ -39,7 +39,7 @@ The SPA and the API share **one origin**. The session cookie is `SameSite=Strict
 
 - **Routes:** `/api/*` goes to the API with the `/api` prefix removed; everything else goes to the static files.
 - **TLS** ends at the proxy. Redirect HTTP to HTTPS there, and send `Strict-Transport-Security`.
-- **Forwarded headers:** the proxy sets `X-Forwarded-For` and `X-Forwarded-Proto`. The API honors them only from the addresses in `ForwardedHeaders__KnownProxies__0`, `__1`, ... (the proxy's IPs as the API sees them). Without that, every client shares one rate-limit partition, and the API thinks requests arrived over HTTP.
+- **Forwarded headers:** the proxy sets `X-Forwarded-For` and `X-Forwarded-Proto`. The API honors them only from the addresses in `ForwardedHeaders__KnownProxies__0`, `__1`, ... (the proxy's IPs as the API sees them), or from the networks in `ForwardedHeaders__KnownNetworks__0`, ... (CIDRs, for a proxy whose address isn't fixed). Without that, every client shares one rate-limit partition, and the API thinks requests arrived over HTTP.
 - **Security headers** for both the SPA and `/api`: the CSP from `angular.json` (`frontend/angular.json`, the dev server's `headers`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors`. The API sends none of its own.
 - **Never set `FastEndpoints:ExposeTestUrlCache`.** It maps `/_test_url_cache_`, which lists every route to anyone; the template leaves it off ([ADR 012]({{< relref "architecture-decisions/adr-012-jwt-authentication-fastendpoints" >}})).
 
@@ -53,10 +53,11 @@ Everything is an environment variable (`Section__Key`); `appsettings.json` only 
 | `ConnectionStrings__apptemplate` | yes | Postgres. A secret: keep it in your platform's secret store, not in an image or a file in the repository. |
 | `ConnectionStrings__cache` | no | Redis for HybridCache's L2. Without it, each instance caches in memory only. With several instances, set it, or another instance may serve a stale entry for up to the local lifetime. |
 | `Mailserver__Hostname`, `Mailserver__Port`, `Mailserver__FromAddress` | yes | The sender connects without credentials (`MimeKitEmailSender`, `SecureSocketOptions.Auto`). Use a relay that accepts the API, or add a user name and password to `MailserverConfiguration` first. |
-| `AccountLinks__ClientUrl` | yes | The public URL of the app (`https://app.example.com`). Confirmation and reset links open it. |
-| `Authentication__Jwt__SigningKey` | yes | Signs the bearer tokens of `POST /auth/token` ([ADR 018]({{< relref "architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients" >}})). At least 32 random bytes (`openssl rand -base64 32`), the same on every instance. A secret: anyone holding it can sign a token for any user. Rotating it invalidates every token. |
+| `WebApp__Url` | yes | The public URL of the app (`https://app.example.com`). Confirmation and reset links open it. |
+| `Authentication__Jwt__SigningKey` | yes | Signs the bearer tokens of `POST /auth/token` ([ADR 018]({{< relref "architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients" >}})). At least 32 random bytes (`openssl rand -base64 32`), the same on every instance. A secret: anyone holding it can sign a token for any user. Rotating it invalidates every token. Through the AppHost it's the `jwt-signing-key` parameter, generated when none is set, so set it to keep tokens valid across deployments. |
 | `Authentication__Jwt__TokenLifetimeMinutes` | no | 15 by default. Tokens can't be revoked before they expire, so keep it short. |
 | `ForwardedHeaders__KnownProxies__0`, ... | behind a proxy | The proxy's addresses. |
+| `ForwardedHeaders__KnownNetworks__0`, ... | behind a proxy without a fixed address | The proxy's network, as a CIDR (`172.30.0.0/24`). |
 | `RateLimiting__*` | no | Defaults: 600/min per user, 120/min per address, 5/min on the account endpoints. They count per instance. |
 | `Caching__Expiration`, `Caching__LocalExpiration`, `Caching__Profiles__{Name}__*` | no | Cache lifetimes ([ADR 017]({{< relref "architecture-decisions/adr-017-hybrid-cache" >}})). |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no | Sends logs, traces and metrics to an OpenTelemetry collector (`ServiceDefaults`). |
@@ -96,7 +97,7 @@ The probes (`/alive`, `/health`) are mapped only in Development. To use them for
 
 - [ ] `ASPNETCORE_ENVIRONMENT=Production`, and every required setting is set (startup fails otherwise).
 - [ ] The SPA and `/api` are served from one origin over HTTPS, with the security headers.
-- [ ] `ForwardedHeaders__KnownProxies__*` lists the proxy.
+- [ ] `ForwardedHeaders__KnownProxies__*` or `ForwardedHeaders__KnownNetworks__*` lists the proxy.
 - [ ] Migrations ran before the API started.
 - [ ] `FastEndpoints__ExposeTestUrlCache` is not set.
 - [ ] Postgres backups run, and a restore has been tested.

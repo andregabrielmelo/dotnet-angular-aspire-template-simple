@@ -128,7 +128,8 @@ public static class RateLimitingConfigurations
             .Configure<IOptions<ForwardedHeadersSettings>>(
                 (options, settings) =>
                 {
-                    // Only the proxies listed in settings, not ASP.NET Core's loopback default.
+                    // Only the proxies and networks listed in settings, not ASP.NET Core's loopback
+                    // default.
                     options.KnownProxies.Clear();
                     options.KnownIPNetworks.Clear();
                     foreach (var proxy in settings.Value.KnownProxies)
@@ -136,11 +137,16 @@ public static class RateLimitingConfigurations
                         options.KnownProxies.Add(IPAddress.Parse(proxy));
                     }
 
+                    foreach (var network in settings.Value.KnownNetworks)
+                    {
+                        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                    }
+
                     // With no known proxy at all, the middleware would trust every peer, so any
                     // client could pick its own address (and rate limit partition). Forward
                     // nothing then.
                     options.ForwardedHeaders =
-                        options.KnownProxies.Count == 0
+                        options.KnownProxies.Count == 0 && options.KnownIPNetworks.Count == 0
                             ? ForwardedHeaders.None
                             : ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
                 }

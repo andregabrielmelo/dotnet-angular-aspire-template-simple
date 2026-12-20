@@ -17,8 +17,8 @@ public partial class ConventionTests
     [Fact]
     public void Endpoints_LiveInWebFeatureNamespaces()
     {
-        // Web/Endpoints/<Feature>/ uses the namespace AppTemplate.Web.<Feature>, never one of
-        // Web's infrastructure namespaces.
+        // Web/Endpoints/<Feature>/<Endpoint>/ uses the namespace
+        // AppTemplate.Web.Endpoints.<Feature>.<Endpoint>, never one of Web's infrastructure namespaces.
         var result = Types
             .InAssembly(Layers.Web)
             .That()
@@ -31,7 +31,8 @@ public partial class ConventionTests
 
         Assert.True(
             result.IsSuccessful,
-            "Endpoints belong under Web/Endpoints/<Feature>/ (namespace AppTemplate.Web.<Feature>): "
+            "Endpoints belong under Web/Endpoints/<Feature>/<Endpoint>/ (namespace "
+                + "AppTemplate.Web.Endpoints.<Feature>.<Endpoint>): "
                 + string.Join(", ", result.FailingTypeNames ?? [])
         );
     }
@@ -102,14 +103,18 @@ public partial class ConventionTests
                     || type.Name.EndsWith("Query", StringComparison.Ordinal)
                 )
                 || type.Namespace?.Split('.').Length < 4
+                // The folder is the verb only (ShoppingListItems/Add), the type keeps the full
+                // name and starts with that verb (AddShoppingListItemCommand).
+                || !type.Name.StartsWith(type.Namespace!.Split('.')[^1], StringComparison.Ordinal)
             )
             .Select(type => type.FullName)
             .ToList();
 
         Assert.True(
             badlyNamed.Count == 0,
-            "Commands and queries are named <UseCase>Command/<UseCase>Query and live in "
-                + $"UseCases/<Feature>/<UseCase>/: {string.Join(", ", badlyNamed)}"
+            "Commands and queries are named <Verb><Noun>Command/Query and live in "
+                + "UseCases/<Feature>/<Verb>/, a folder named after the verb the type starts with: "
+                + string.Join(", ", badlyNamed)
         );
     }
 
@@ -186,7 +191,7 @@ public partial class ConventionTests
         && type.GetInterfaces()
             .Any(i =>
                 i.IsGenericType
-                && i.GetGenericTypeDefinition().FullName == "Mediator.INotificationHandler`1"
+                && i.GetGenericTypeDefinition() == typeof(Mediator.INotificationHandler<>)
                 && typeof(Redakas.SharedKernel.IDomainEvent).IsAssignableFrom(
                     i.GetGenericArguments()[0]
                 )

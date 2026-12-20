@@ -8,15 +8,17 @@ These extend [`AGENTS.md`](../../AGENTS.md); read it first. This file covers onl
 
 ## Endpoint shape
 
-Model every endpoint on `backend/src/AppTemplate.Web/Endpoints/Users/GetByIdEndpoint.cs` (namespace `AppTemplate.Web.Endpoints.Users`):
+Model every endpoint on `backend/src/AppTemplate.Web/Endpoints/Users/Get/` (namespace `AppTemplate.Web.Endpoints.Users.Get`): a folder per endpoint, named for its use case's verb, holding the endpoint and its own request, validator and mapper, one type per file ([ADR 026](../../docs/content/architecture-decisions/adr-026-a-folder-per-endpoint.md)). Design the route first with [Designing the API](../../docs/content/guides/api-design.md).
 
 ```csharp
+// GetUserByIdRequest.cs
 public sealed class GetUserByIdRequest            // dedicated request DTO, no Data Annotations
 {
     public int Id { get; set; }
 }
 
-public class GetByIdEndpoint(IMediator mediator)
+// GetUserEndpoint.cs
+public class GetUserEndpoint(IMediator mediator)
     : Endpoint<GetUserByIdRequest, Results<Ok<UserRecord>, ProblemHttpResult>, GetUserByIdMapper>
 {
     public override void Configure()
@@ -36,8 +38,10 @@ public class GetByIdEndpoint(IMediator mediator)
     }
 }
 
+// GetByIdUserValidator.cs
 public sealed class GetByIdUserValidator : Validator<GetUserByIdRequest> { /* request shape only */ }
 
+// GetUserByIdMapper.cs
 public sealed class GetUserByIdMapper : Mapper<GetUserByIdRequest, UserRecord, UserDto> { /* DTO mapping */ }
 ```
 
@@ -50,7 +54,7 @@ public sealed class GetUserByIdMapper : Mapper<GetUserByIdRequest, UserRecord, U
 ## Use case shape
 
 ```
-UseCases/<Feature>/<UseCase>/   // one folder per use case, command or query alike
+UseCases/<Feature>/<Verb>/      // one folder per use case, command or query alike, named for its verb
   <UseCase>Command.cs   // or <UseCase>Query.cs: record : ICommand<Result<T>> / IQuery<Result<T>>
   <UseCase>Handler.cs   // ICommandHandler / IQueryHandler, one Handle method
 Core/Aggregates/<Aggregate>/Handlers/   // domain event handlers, Core only (ConventionTests)
@@ -62,13 +66,13 @@ UseCases/<Feature>/<Aggregate>Errors.cs // the ready-made errors handlers return
 - **Throwing:** an aggregate refusing a business rule throws its `DomainException` (409 through `DomainExceptionMiddleware`, [ADR 022](../../docs/content/architecture-decisions/adr-022-aggregates-throw-domain-exceptions.md)). A value object built from an invalid value throws; build one from user input with `TryCreate` and return the matching error (`AccountErrors.InvalidEmail`, [ADR 023](../../docs/content/architecture-decisions/adr-023-value-objects-throw.md)).
 
 - **Dependencies:** handlers take `IRepository<T>`, query-service interfaces, ports from `Core/Interfaces` (such as `IEmailSender`), and `ICurrentUser`. They never take infrastructure types, and use their primary-constructor parameters directly. Services and adapters (Infrastructure implementations, behaviors, middleware, domain event handlers) copy each dependency into a `private readonly` field (`private readonly ApplicationDatabaseContext _db = db;`) and use the field (`ConventionTests`).
-- **List query services** (`Infrastructure/Data/Queries/`) read with `FromSqlRaw`: every mapped column in snake_case, `WHERE` with `{n}` parameters only, and `OrderBy`/`Skip`/`Take`/`Select`/`CountAsync` in LINQ on top. See `ListUsersQueryService` and step 3 of [Adding a feature](../../docs/content/guides/adding-a-feature.md#3-infrastructure-the-database).
+- **List query services** (`Infrastructure/Data/Queries/`) read with `FromSqlRaw`: every mapped column in snake_case, `WHERE` with `{n}` parameters only, and `OrderBy`/`Skip`/`Take`/`Select`/`CountAsync` in LINQ on top. A paged collection sorts and searches on the server ([ADR 027](../../docs/content/architecture-decisions/adr-027-server-side-sorting-and-search.md)): an enum of sortable fields and `SortOrder<TField>` (`UseCases/Sorting`, parsed by `Web/Extensions/SortParameter`), and `q` matched with `unaccent(column) ILIKE '%' || unaccent({0}) || '%' ESCAPE '\'` (`SearchPatterns.Literal`). See `ListUsersQueryService` and step 3 of [Adding a feature](../../docs/content/guides/adding-a-feature.md#3-infrastructure-the-database).
 - **Unit tests:** put them in `tests/AppTemplate.UnitTests/UseCases/<Feature>/<UseCase>HandlerHandle.cs` (class `<UseCase>HandlerHandle`, one method per behavior).
 
 ## Adding a persistent type
 
 1. Define the aggregate in `Core/Aggregates/<Name>Aggregate/`, with a Vogen ID that has a `Validate` method.
-2. Register the converter in `Infrastructure/Data/Configurations/VogenEfCoreConverters.cs`.
+2. Register the converter in `Infrastructure/Data/Converters/VogenEfCoreConverters.cs`.
 3. Add the `IEntityTypeConfiguration`, with the ID as `ValueGeneratedOnAdd().HasVogenConversion()` (and `deserializationStrictness: DeserializationStrictness.AllowAnything` on the Vogen ID, since EF's temporary keys are negative), and a `DbSet` in `ApplicationDatabaseContext`.
 4. Add the migration (see CLAUDE.md), review it, then run `dotnet csharpier format .`.
 5. Add integration tests for its repository behavior and constraints (`tests/AppTemplate.IntegrationTests/Data/`), and functional tests that save and read it through the API.
@@ -76,7 +80,7 @@ UseCases/<Feature>/<Aggregate>Errors.cs // the ready-made errors handlers return
 ## Functional tests
 
 - **Setup:**
-  - One class per route and verb in `tests/AppTemplate.FunctionalTests/ApiEndpoints/`, named like `UserGetById` or `AuthLoginPost`.
+  - One class per route and verb in a folder per feature under `tests/AppTemplate.FunctionalTests/` (`User/`, `Auth/`), named like `UserGetById` or `AuthLoginPost`.
   - Use `IClassFixture<CustomWebApplicationFactory<Program>>`, and add `[Trait(TestCategories.Name, TestCategories.RequiresDocker)]`.
   - Sign in for real: `var (user, session) = await factory.CreateSignedInSessionAsync(Role.Admin);`, then call the API with `session.Client`.
 - **What to test:** for each endpoint, cover the success path, invalid input (400), no permission (403), a missing resource (404) and any conflict (409). Assert status codes with `Ardalis.HttpClientTestExtensions` (`GetAndEnsureNotFoundAsync`, ...), and, where it matters, `errors`/`detail`, with Shouldly.

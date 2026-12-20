@@ -22,10 +22,10 @@ Non-nullable properties are marked `required` (`RequireNonNullablePropertiesSche
 
 ## Browsing it
 
-All three are wired up in `MiddlewareConfigurations.UseAppMiddleware` and only mapped in the `Development` environment:
+All three are wired up in `MiddlewareConfigurations.UseAppMiddleware`. The document and Scalar are public in every environment, and Swagger UI is Development only ([ADR 028]({{< relref "architecture-decisions/adr-028-public-api-reference-and-committed-contract" >}})):
 
-- **[Scalar](https://scalar.com/)** at `/scalar` - the recommended interactive reference (try-it-out, code samples).
-- **Swagger UI** at `/swagger` - the more traditional alternative, if your workflow already expects it.
+- **[Scalar](https://scalar.com/)** at `/scalar/v1` - the recommended interactive reference (try-it-out, code samples).
+- **Swagger UI** at `/swagger` - the more traditional alternative, in Development only.
 - **Raw document** at `/openapi/v1.json` - what both UIs above render; also what you'd feed to a client code generator (e.g. `openapi-generator`, NSwag's own client generator, or Orval for the Angular side) or import into Postman/Insomnia.
 
 ## OpenAPI version
@@ -53,6 +53,7 @@ Update these (via `scripts/rename-template.sh` for the title, directly for the d
 
 ## API conventions
 
-- **REPR pattern** - one FastEndpoints class per endpoint (`Web/Endpoints/<Feature>/`), each with its own `Validator<T>` in the same file. See [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}).
+- **REPR pattern** - one FastEndpoints class per endpoint, each in its own folder (`Web/Endpoints/<Feature>/<Verb>/`) with its own request and `Validator<T>`. See [ADR 003]({{< relref "architecture-decisions/adr-003-fastendpoints-mediator" >}}) and [ADR 026]({{< relref "architecture-decisions/adr-026-a-folder-per-endpoint" >}}).
+- **Resources** - routes are resources and HTTP methods, with the `/auth/*` action routes as a recorded exception; see [Designing the API]({{< relref "guides/api-design" >}}). Paged collections sort (`sort=name`, `sort=-name`) and search (`q`) on the server ([ADR 027]({{< relref "architecture-decisions/adr-027-server-side-sorting-and-search" >}})).
 - **Errors** - a use case failure is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details response (`application/problem+json`); request validation is FastEndpoints' `ErrorResponse`. Only request validation's 400 carries an `errors` object of camelCase field name to messages; a use case's error is a problem whose `detail` is its message. Handlers return `Redakas.Results` unions, and `Web/Extensions/ResultExtensions.cs` is the only place that maps them to a status code ([ADR 021]({{< relref "architecture-decisions/adr-021-results-as-union-types" >}})). See [ADR 009]({{< relref "architecture-decisions/adr-009-problem-details-error-contract" >}}).
 - **Routes** - endpoints are unversioned (`/users`), and the browser calls them as `/api/users` through the Angular dev server's proxy (or the production host). When the API gets outside clients and needs breaking changes, add FastEndpoints' URL versioning; the full template's ADR 015 shows how.

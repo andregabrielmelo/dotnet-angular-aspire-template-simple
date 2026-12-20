@@ -39,7 +39,7 @@ EF Core + Npgsql implementation of the repositories and query services, plus any
 
 ## Web
 
-The ASP.NET Core entry point. [FastEndpoints](https://fast-endpoints.com/) + the REPR pattern for one-file-per-endpoint API design, [Scalar](https://github.com/scalar/scalar) for interactive API docs, [Serilog](https://serilog.net/) for console logging (`LoggerConfigs`), next to OpenTelemetry's export to the Aspire dashboard, and ASP.NET Core Identity's cookie for sessions.
+The ASP.NET Core entry point. [FastEndpoints](https://fast-endpoints.com/) + the REPR pattern for a-folder-per-endpoint API design, [Scalar](https://github.com/scalar/scalar) for interactive API docs (public, ADR 028), [Serilog](https://serilog.net/) for console logging (`LoggerConfigs`), next to OpenTelemetry's export to the Aspire dashboard, and ASP.NET Core Identity's cookie for sessions.
 
 ## SharedKernel
 

@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
-using AppTemplate.Web.Endpoints.Authentication;
-using AppTemplate.Web.Endpoints.Users;
+using AppTemplate.Web.Endpoints.Authentication.CreateToken;
+using AppTemplate.Web.Endpoints.Users.Update;
 
 namespace AppTemplate.FunctionalTests.Security;
 

@@ -27,14 +27,18 @@ public sealed class IdentityService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
     IEmailSender<ApplicationUser> accountEmails,
-    IOptions<AccountLinkSettings> links
+    IOptions<WebAppSettings> webApp
 ) : IIdentityService
 {
     private readonly ApplicationDatabaseContext _db = db;
     private readonly UserManager<ApplicationUser> _userManager = userManager;
     private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
     private readonly IEmailSender<ApplicationUser> _accountEmails = accountEmails;
-    private readonly IOptions<AccountLinkSettings> _links = links;
+    private readonly IOptions<WebAppSettings> _webApp = webApp;
+
+    // The web app's pages that take the emailed codes.
+    private const string ConfirmEmailPath = "/auth/confirm-email";
+    private const string ResetPasswordPath = "/auth/reset-password";
 
     public async Task<Result<UserId>> CreateUserAsync(
         UserName name,
@@ -265,7 +269,7 @@ public sealed class IdentityService(
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(passwordResetToken));
 
         var link = QueryHelpers.AddQueryString(
-            $"{_links.Value.ClientUrl.TrimEnd('/')}{_links.Value.ResetPasswordPath}",
+            _webApp.Value.Link(ResetPasswordPath),
             new Dictionary<string, string?> { ["email"] = account.Email, ["code"] = code }
         );
 
@@ -346,7 +350,7 @@ public sealed class IdentityService(
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(emailConfirmationToken));
 
         var link = QueryHelpers.AddQueryString(
-            $"{_links.Value.ClientUrl.TrimEnd('/')}{_links.Value.ConfirmEmailPath}",
+            _webApp.Value.Link(ConfirmEmailPath),
             new Dictionary<string, string?>
             {
                 ["userId"] = account.ProfileId.Value.ToString(CultureInfo.InvariantCulture),

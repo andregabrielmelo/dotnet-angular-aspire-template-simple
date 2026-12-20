@@ -31,9 +31,19 @@ var cache = builder
 //
 // AddDotnetProject adds the API by path (its only launch profile is "https"), so the AppHost
 // references no project.
+// Signs the bearer tokens (ADR 018), a secret the API always requires. Generated when none is
+// set, so running locally needs no setup; a deployment sets its own (Parameters:jwt-signing-key,
+// or the environment), and keeps it, since changing it ends every token issued.
+var jwtSigningKey = builder.AddParameter(
+    "jwt-signing-key",
+    new GenerateParameterDefault { MinLength = 44, Special = false },
+    secret: true
+);
+
 var api = builder
     .AddDotnetProject("web", "../AppTemplate.Web/AppTemplate.Web.csproj")
     .WithEnvironment("ASPNETCORE_ENVIRONMENT", builder.Environment.EnvironmentName)
+    .WithEnvironment("Authentication__Jwt__SigningKey", jwtSigningKey)
     .WithReference(applicationDatabase)
     .WaitFor(applicationDatabase)
     .WithReference(cache)
@@ -73,7 +83,7 @@ var frontend = builder
 #pragma warning restore ASPIRECERTIFICATES001
 
 // Account emails (confirmation, password reset) link to the Angular app's pages.
-api.WithEnvironment("AccountLinks__ClientUrl", frontend.GetEndpoint("https"));
+api.WithEnvironment("WebApp__Url", frontend.GetEndpoint("https"));
 
 if (builder.Environment.IsDevelopment())
 {
@@ -98,11 +108,6 @@ else
     api.WithEnvironment("Mailserver__Hostname", mailserverHostname)
         .WithEnvironment("Mailserver__Port", mailserverPort)
         .WithEnvironment("Mailserver__FromAddress", mailserverFromAddress);
-
-    // The key that signs the bearer tokens (ADR 018), a secret. In Development the API makes up
-    // its own.
-    var jwtSigningKey = builder.AddParameter("jwt-signing-key", secret: true);
-    api.WithEnvironment("Authentication__Jwt__SigningKey", jwtSigningKey);
 }
 
 builder.Build().Run();

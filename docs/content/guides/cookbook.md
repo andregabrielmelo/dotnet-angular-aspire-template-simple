@@ -12,7 +12,7 @@ Short recipes for things that come up after the first feature. Each one lists th
 1. Add an instance to the `Permission` smart enum (`UseCases/Authorization/Permission.cs`): `public static readonly Permission ProjectsRead = new(nameof(ProjectsRead), "projects:read");`. `Permission.List` picks it up.
 2. Grant it to the roles that should have it in `UseCases/Authorization/Role.cs` (`Admin` gets `[.. Permission.List]` already). Users get it at their next sign-in or security stamp check, within 30 minutes (`ApplicationClaimsPrincipalFactory` writes it as a `permissions` claim).
 3. Protect the endpoint in the way that fits:
-   - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/ListEndpoint.cs`.
+   - **Who you are** decides it: `Permissions(Permission.X)` in `Configure()`. See `Web/Endpoints/Users/List/ListUsersEndpoint.cs`.
    - **What you touch** decides it ("the owner, or anyone with X"): check in the handler with `ICurrentUser`, and return a `Forbidden` error that names the action, from the feature's `<Aggregate>Errors` (`UserErrors.CannotUpdateOthers`). See `UseCases/Users/Update/UpdateUserHandler.cs`.
 4. Add it to `frontend/src/app/core/auth/permissions.ts`, so the UI can hide what the user can't do.
 5. In functional tests, sign in with a role that has it and one that doesn't (`factory.CreateSignedInSessionAsync(Role.Admin)` and `factory.CreateSignedInSessionAsync()`), and test both. Add a case to `RolePermissionsFor` (unit tests) for the roles that get it. In text, write `Permission.X.Value`: its `ToString()` is the C# name.
@@ -24,22 +24,29 @@ Short recipes for things that come up after the first feature. Each one lists th
 3. Give it a rate limit policy ([below](#limit-one-endpoint)), especially if it does anything expensive or sends email.
 4. The SPA reaches it like any other `api/...` URL; the browser sends the session cookie only if there is one, and a public endpoint simply ignores it.
 
-## Filter or sort a list
+## Sort and search a list
 
-1. Add the parameters to the request class, with `[BindFrom("snake_case_name")]` (see `ListUsersRequest` in `Web/Endpoints/Users/ListEndpoint.cs`), and validate them, for example against a fixed set of sort keys.
-2. Pass them through the query record to the query-service interface.
-3. **Filters** go in the query service's `FromSqlRaw` SQL as `WHERE` conditions, with each value as a `{n}` placeholder, which EF sends as a parameter:
+A paged collection sorts and searches on the server ([ADR 027]({{< relref "architecture-decisions/adr-027-server-side-sorting-and-search" >}}), [Designing the API]({{< relref "api-design" >}}#sorting-and-searching-collections)). `GET /users` does both; copy its pieces:
+
+1. **The sortable fields:** an enum next to the query (`UseCases/Users/List/UserSortField.cs`), with the default first. The query takes a `SortOrder<TField>?` (`UseCases/Sorting`) and the search text, fills in their defaults (`EffectiveSort`, `EffectiveSearch`), and puts both in its cache key if it's cacheable (`ListUsersQuery`).
+2. **The request:** `sort` and `q` (`PaginationConstants.SortParameter`, `SearchParameter`) in the endpoint's request, with `[BindFrom(...)]`. The validator accepts only the enum's names (`SortParameter.IsValid<TField>`, with `SortParameter.Describe<TField>()` naming them in the message) and at most `PaginationConstants.MaxSearchLength` characters of `q`; the endpoint parses `sort` with `SortParameter.TryParse` (see `Web/Endpoints/Users/List/`).
+3. **The search** goes in the query service's `FromSqlRaw` SQL, ignoring case and accents, with the text as a `{n}` parameter escaped by `SearchPatterns.Literal`, which EF sends as a parameter:
    ```csharp
    _db.Projects.FromSqlRaw(
-       "SELECT id, owner_id, name, created_at_utc FROM projects WHERE owner_id = {0} AND name ILIKE {1}",
+       """
+       SELECT id, owner_id, name, created_at_utc, updated_at_utc
+       FROM projects
+       WHERE owner_id = {0}
+         AND ({1} = '' OR unaccent(name) ILIKE '%' || unaccent({1}) || '%' ESCAPE '\')
+       """,
        ownerId.Value,
-       $"%{nameContains}%"
+       SearchPatterns.Literal(search)
    )
    ```
-   For an optional filter, choose between two constant SQL strings (with and without the condition) in code. Never assemble the SQL from request values.
-4. **Sorting** is LINQ on top, never SQL text built from input. Map each allowed sort key to a fixed `OrderBy` (for example a `switch` over `"name"`/`"created"`), and end with a unique column (`.ThenBy(p => p.Id)`) so pages don't repeat or skip rows. Never paste a sort key or any other request value into the SQL string.
+   Never assemble the SQL from request values.
+4. **The order** is LINQ on top, never SQL text built from input: a `switch` over the enum to a fixed `OrderBy`, ending with the id (`.ThenBy(p => p.Id)`) so pages don't repeat or skip rows (see `Infrastructure/Data/Queries/UserQueryExtensions.cs`). Count the same filtered query, so the total is of what matches.
 5. Add an index for a filter used on every call (`builder.HasIndex(...)`, then a migration).
-6. Test it in functional tests: the filter, each sort order, and paging with the filter applied.
+6. Test it: the query service in integration tests (`ListUsersQueryServiceList`: each order, the search with accents and `%`, paging with the search applied), and the parameters in functional tests (`UserList`: an unknown sort field and a long `q` are 400s).
 
 ## Send an email
 
@@ -56,7 +63,7 @@ Sending inside the request adds the SMTP round trip to its time, and a failure i
 
 Emails that carry an Identity code (confirmation, password reset, and anything like them you add, such as an email change) go through ASP.NET Core Identity, not straight through `IEmailSender` ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}})):
 1. **Port:** add a method to `UseCases/Interfaces/IIdentityService.cs`, taking and returning only the application's types (`UserId`, `EmailAddress`, `Result`).
-2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and build the link with `Link(path, query...)`, which starts from `AccountLinks:ClientUrl`. Put the path in `AccountLinkSettings`, next to `ConfirmEmailPath` and `ResetPasswordPath`.
+2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and build the link with `WebAppSettings.Link(path)`, which starts from `WebApp:Url`, adding the code as a query parameter. Put the path in a constant next to `ConfirmEmailPath` and `ResetPasswordPath`.
 3. **The email:** send it through `AccountEmailSender` (Identity's `IEmailSender<ApplicationUser>`), adding a method for a new kind of email.
 4. **The endpoints:** a use case and an anonymous endpoint that takes the code back, with the `authentication` rate limit policy ([Limit one endpoint](#limit-one-endpoint)). The endpoint that sends answers the same whether or not the address has an account (202), and the one that takes the code answers a wrong or expired one with a 400 on `code` (`InvalidCodeResult`).
 5. **The page:** a route in `frontend/src/app/features/auth/auth.routes.ts` at the link's path, reading its query parameters as inputs, and a call in `account-service.ts`.

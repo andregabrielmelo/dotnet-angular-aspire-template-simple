@@ -1,5 +1,6 @@
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Data;
+using AppTemplate.Infrastructure.Data.Interceptors;
 using AppTemplate.Infrastructure.Data.Queries;
 using AppTemplate.Infrastructure.Identity;
 using AppTemplate.UseCases.Constants;
@@ -39,6 +40,8 @@ public static class InfrastructureServiceExtensions
             config.GetConnectionString("apptemplate"),
             "ConnectionStrings:apptemplate"
         );
+        // Before saving: timestamps. After: domain events.
+        builder.Services.AddScoped<ISaveChangesInterceptor, TimestampInterceptor>();
         builder.Services.AddScoped<ISaveChangesInterceptor, EventDispatchInterceptor>();
         builder.Services.AddScoped<IDomainEventDispatcher, MediatorDomainEventDispatcher>();
 
@@ -48,7 +51,7 @@ public static class InfrastructureServiceExtensions
                 // Use PostgreSQL as the database provider
                 options.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
 
-                // Post-commit domain event dispatch.
+                // The save interceptors: timestamps, then post-commit domain event dispatch.
                 options.AddInterceptors(provider.GetServices<ISaveChangesInterceptor>());
 
                 options.ConfigureWarnings(warnings =>

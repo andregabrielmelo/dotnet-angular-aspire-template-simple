@@ -79,6 +79,8 @@ public partial struct ProjectName
 
 ```csharp
 // Project.cs
+using AppTemplate.Core.Interfaces;
+
 namespace AppTemplate.Core.Aggregates.ProjectAggregate;
 
 /// <summary>
@@ -87,13 +89,17 @@ namespace AppTemplate.Core.Aggregates.ProjectAggregate;
 /// </summary>
 public class Project(UserId ownerId, ProjectName name)
     : EntityBase<Project, ProjectId>,
-        IAggregateRoot
+        IAggregateRoot,
+        IHasTimestamps
 {
     public UserId OwnerId { get; private set; } = ownerId;
     public ProjectName Name { get; private set; } = name;
 
-    /// <summary>When the row was inserted; set by the database, so it's only known once saved.</summary>
+    // Kept by Infrastructure's TimestampInterceptor on every save (IHasTimestamps); the domain
+    // never sets them, so they're only known once saved.
     public DateTimeOffset CreatedAtUtc { get; private set; }
+
+    public DateTimeOffset UpdatedAtUtc { get; private set; }
 
     public static Project Create(UserId ownerId, ProjectName name) => new(ownerId, name);
 
@@ -159,13 +165,11 @@ public class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         // The list endpoint filters by owner on every call.
         builder.HasIndex(entity => entity.OwnerId);
-
-        builder.Property(entity => entity.CreatedAtUtc).HasDefaultValueSql("now()");
     }
 }
 ```
 
-**Register the Vogen converters** once, centrally, in `Infrastructure/Data/Configurations/VogenEfCoreConverters.cs`. `HasVogenConversion()` doesn't compile without them:
+**Register the Vogen converters** once, centrally, in `Infrastructure/Data/Converters/VogenEfCoreConverters.cs`. `HasVogenConversion()` doesn't compile without them:
 
 ```csharp
 [EfCoreConverter<UserId>]
@@ -191,7 +195,7 @@ dotnet ef migrations add AddProjects \
 dotnet csharpier format .
 ```
 
-Read the generated `Data/Migrations/*_AddProjects.cs`: a `projects` table with snake_case columns (`owner_id`, `created_at_utc`), the primary key, and the index. It's applied automatically when the app starts in Development. `MigrationDriftTests` fails if you change the model and forget this step.
+Read the generated `Data/Migrations/*_AddProjects.cs`: a `projects` table with snake_case columns (`owner_id`, `created_at_utc`, `updated_at_utc`), the primary key, and the index. It's applied automatically when the app starts in Development. `MigrationDriftTests` fails if you change the model and forget this step.
 
 **The list query service**, `Infrastructure/Data/Queries/ListProjectsQueryService.cs`. Its interface comes in step 4. It reads straight into DTOs, without loading aggregates, and like every list query service it starts from `FromSqlRaw` (mirrors `ListUsersQueryService.cs`):
 
@@ -217,7 +221,7 @@ public class ListProjectsQueryService(ApplicationDatabaseContext db) : IListProj
             // EF Core materializes Project from this SQL, so it must return every mapped column
             // (snake_case names). Input is always a {n} placeholder, which EF sends as a parameter.
             .Projects.FromSqlRaw(
-                "SELECT id, owner_id, name, created_at_utc FROM projects WHERE owner_id = {0}",
+                "SELECT id, owner_id, name, created_at_utc, updated_at_utc FROM projects WHERE owner_id = {0}",
                 ownerId.Value
             )
             .AsNoTracking();
@@ -343,7 +347,7 @@ public class CreateProjectHandler(IRepository<Project> repository, ICurrentUser 
 }
 ```
 
-`AddAsync` saves immediately, in its own transaction, and EF reads back the database-generated `CreatedAtUtc`. A handler that makes several changes which must succeed together needs an explicit transaction ([Transactions And Side Effects]({{< relref "design-decisions#transactions-and-side-effects" >}})).
+`AddAsync` saves immediately, in its own transaction, and `TimestampInterceptor` sets `CreatedAtUtc` and `UpdatedAtUtc` just before the insert. A handler that makes several changes which must succeed together needs an explicit transaction ([Transactions And Side Effects]({{< relref "design-decisions#transactions-and-side-effects" >}})).
 
 ### Get: a query with a resource rule
 
@@ -516,9 +520,9 @@ Handlers never touch HTTP, EF Core or the `DbContext`. They return a result for 
 
 ## 6. Web: the endpoints
 
-One class per operation, in `backend/src/AppTemplate.Web/Endpoints/Projects/`, in the namespace `AppTemplate.Web.Endpoints.Projects`. Each file holds the endpoint, its request, and its validator. It mirrors `Web/Endpoints/Users/`.
+One folder per operation, in `backend/src/AppTemplate.Web/Endpoints/Projects/`, named for its use case's verb (`Create/`, `Get/`, `List/`, `Rename/`, `Delete/`), in the namespace `AppTemplate.Web.Endpoints.Projects.<Verb>`. Each folder holds the endpoint and its own request and validator, one type per file; never share a request or validator between endpoints ([ADR 026]({{< relref "architecture-decisions/adr-026-a-folder-per-endpoint" >}})). It mirrors `Web/Endpoints/Users/`. Design the routes first with [Designing the API]({{< relref "api-design" >}}).
 
-**The response shape**, shared by the endpoints:
+**The response shape**, shared by the endpoints, so it stays at the feature level:
 
 ```csharp
 // ProjectRecord.cs
@@ -534,21 +538,27 @@ public record ProjectRecord(int Id, string Name, DateTimeOffset CreatedAtUtc)
 }
 ```
 
-**A complete endpoint**, `CreateEndpoint.cs`:
+**A complete endpoint**, in `Create/`. The request, `CreateProjectRequest.cs`:
+
+```csharp
+namespace AppTemplate.Web.Endpoints.Projects.Create;
+
+public sealed class CreateProjectRequest
+{
+    public required string Name { get; set; }
+}
+```
+
+The endpoint, `CreateProjectEndpoint.cs`:
 
 ```csharp
 using AppTemplate.Core.Aggregates.ProjectAggregate;
 using AppTemplate.UseCases.Projects.Create;
 using AppTemplate.Web.Extensions;
 
-namespace AppTemplate.Web.Endpoints.Projects;
+namespace AppTemplate.Web.Endpoints.Projects.Create;
 
-public sealed class CreateProjectRequest
-{
-    public required string Name { get; set; }
-}
-
-public class CreateEndpoint(IMediator mediator)
+public class CreateProjectEndpoint(IMediator mediator)
     : Endpoint<CreateProjectRequest, Results<Created<ProjectRecord>, ProblemHttpResult>>
 {
     public override void Configure()
@@ -596,6 +606,14 @@ public class CreateEndpoint(IMediator mediator)
         );
     }
 }
+```
+
+The validator, `CreateProjectValidator.cs`:
+
+```csharp
+using AppTemplate.Core.Aggregates.ProjectAggregate;
+
+namespace AppTemplate.Web.Endpoints.Projects.Create;
 
 public sealed class CreateProjectValidator : Validator<CreateProjectRequest>
 {
@@ -620,8 +638,8 @@ public sealed class CreateProjectValidator : Validator<CreateProjectRequest>
 **The other endpoints** follow the same shape. These are the parts that differ:
 
 ```csharp
-// GetByIdEndpoint.cs: the id comes from the route
-public sealed class GetProjectByIdRequest
+// Get/GetProjectRequest.cs: the id comes from the route
+public sealed class GetProjectRequest
 {
     public int Id { get; set; }
 }
@@ -635,7 +653,7 @@ return result.ToOkResult(ProjectRecord.FromDto);
 ```
 
 ```csharp
-// RenameEndpoint.cs: route value and body together
+// Rename/RenameProjectRequest.cs: route value and body together
 public sealed class RenameProjectRequest
 {
     /// <summary>Bound from the route - FastEndpoints lets route values override the body.</summary>
@@ -647,21 +665,21 @@ public sealed class RenameProjectRequest
 ```
 
 ```csharp
-// DeleteEndpoint.cs: no response body
-public class DeleteEndpoint(IMediator mediator)
+// Delete/DeleteProjectEndpoint.cs: no response body
+public class DeleteProjectEndpoint(IMediator mediator)
     : Endpoint<DeleteProjectRequest, Results<NoContent, ProblemHttpResult>>
 // Configure(): Delete("/projects/{id}");
 // ExecuteAsync(): return result.ToNoContentResult();
 ```
 
-**The list endpoint**, `ListEndpoint.cs`, binds the paging query parameters and maps a page of DTOs to a page of records:
+**The list endpoint**, in `List/`, binds the paging query parameters and maps a page of DTOs to a page of records. It's shown as one block here; in the folder, each type is its own file (`ListProjectsRequest.cs`, `ProjectListResponse.cs`, `ListProjectsEndpoint.cs`, `ListProjectsValidator.cs`):
 
 ```csharp
 using AppTemplate.UseCases.Projects;
 using AppTemplate.UseCases.Projects.List;
 using AppTemplate.Web.Extensions;
 
-namespace AppTemplate.Web.Endpoints.Projects;
+namespace AppTemplate.Web.Endpoints.Projects.List;
 
 public sealed class ListProjectsRequest
 {
@@ -693,13 +711,13 @@ public record ProjectListResponse : UseCases.PagedResult<ProjectRecord>
         );
 }
 
-public class ListEndpoint(IMediator mediator)
+public class ListProjectsEndpoint(IMediator mediator)
     : Endpoint<ListProjectsRequest, Results<Ok<ProjectListResponse>, ProblemHttpResult>>
 {
     public override void Configure()
     {
         Get("/projects");
-        // Summary(...), Tags("Projects"), Description(...) as in CreateEndpoint
+        // Summary(...), Tags("Projects"), Description(...) as in CreateProjectEndpoint
     }
 
     public override async Task<Results<Ok<ProjectListResponse>, ProblemHttpResult>> ExecuteAsync(
@@ -729,7 +747,7 @@ public sealed class ListProjectsValidator : Validator<ListProjectsRequest>
 }
 ```
 
-The users list also adds a `Link` header with first, previous, next and last URLs; copy `AddLinkHeader` from `Web/Endpoints/Users/ListEndpoint.cs` if your clients want it.
+The users list also adds a `Link` header with first, previous, next and last URLs (`HttpContext.AddPaginationLinks`), and sorts (`sort`) and searches (`q`) on the server, as every paged collection should ([ADR 027]({{< relref "architecture-decisions/adr-027-server-side-sorting-and-search" >}})). To add them here, follow [Sort and search a list]({{< relref "cookbook#sort-and-search-a-list" >}}) and copy from `Web/Endpoints/Users/List/`.
 
 ## 7. Update the API contract
 
@@ -946,7 +964,7 @@ Cover each result a handler can return (`ShouldSucceed()` and `ShouldFailWith(..
 
 **Integration tests** (`backend/tests/AppTemplate.IntegrationTests/Data/`) are only needed for persistence behavior of your own, such as a new unique index or a raw-SQL query service; mirror `EmailUniqueIndex` and `ListUsersQueryServiceList`. `MigrationDrift` already covers the new migration.
 
-**Functional tests** send real HTTP requests through the whole API to a real Postgres, one class per route and verb in `backend/tests/AppTemplate.FunctionalTests/ApiEndpoints/` (mirrors `UserGetById.cs`). `ProjectsPost.cs` and `ProjectGetById.cs`:
+**Functional tests** send real HTTP requests through the whole API to a real Postgres, one class per route and verb in a folder per feature, `backend/tests/AppTemplate.FunctionalTests/Projects/` (mirrors `User/UserGetById.cs`). `ProjectsPost.cs` and `ProjectGetById.cs`:
 
 ```csharp
 [Trait(TestCategories.Name, TestCategories.RequiresDocker)]
@@ -1048,7 +1066,7 @@ Then run the app (`dotnet run --project src/AppTemplate.AppHost`), open the `ang
 ## 11. Later: removing the `User` reference
 
 Once your own features exist, most of the `User` slice is no longer needed as an example. Part of it is how people sign in, though:
-- **Keep** the `User` aggregate (the profile; the account is Identity's `ApplicationUser`), registration, sign-in and logout (`Web/Endpoints/Authentication/`, `Web/Services/`, `UseCases/Authentication/`, `UseCases/Users/Register/`, `Infrastructure/Identity/`), and `GET /users/me` (`MeEndpoint`, `GetCurrentUserHandler`): the frontend's `CurrentUserService` uses it for the user's name and permissions.
+- **Keep** the `User` aggregate (the profile; the account is Identity's `ApplicationUser`), registration, sign-in and logout (`Web/Endpoints/Authentication/`, `Web/Services/`, `UseCases/Authentication/`, `UseCases/Users/Register/`, `Infrastructure/Identity/`), and `GET /users/me` (`GetCurrentUserEndpoint`, `GetCurrentUserHandler`): the frontend's `CurrentUserService` uses it for the user's name and permissions.
 - **Delete** what's only an example: the update, delete and list endpoints, their use cases and tests, `features/users/`, and the `users:*` permissions you don't need.
 - **Keep** `ICurrentUser`, `Permission` and `Role`: they are the authorization mechanism, not the example.
 - Moving the profile fields you don't need off `User` (such as the phone number) needs a migration.
