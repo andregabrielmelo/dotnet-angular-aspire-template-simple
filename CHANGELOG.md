@@ -6,6 +6,9 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Added
 
+- A production deployment published by the AppHost (ADR 033): a Docker Compose file with a YARP gateway (routes, SPA fallback, security headers, Scalar's own CSP) on `127.0.0.1:8080`, behind a reverse proxy on the host (`deploy/nginx/`), images pushed to a registry and tagged with the commit, and `publish.yml` with an SSH `Deploy` job running `deploy/server/deploy.sh`.
+- Migrations as an EF Core bundle the API waits for in the Compose file (`AddEFMigrations`, ADR 034).
+- The API trusts `X-Forwarded-Prefix` from its known proxies, as its `PathBase`, and walks back through every trusted hop (`ForwardLimit = null`); the Angular dev proxy sends the prefix too.
 - Spartan UI (ADR 030): Helm components vendored in `shared/ui`, a light and dark theme from tokens that follows the system until toggled, a top bar with an account menu, and data tables (TanStack) that sort, search and page through the URL; `npm run lint` fails on palette colors (`check-tokens.mjs`).
 - Signal Forms (ADR 031): every error of a field is listed under it (`<app-field-errors>`), the API's 400 field errors included (`fieldErrorsFrom`); other failures show the API's `detail` through `problemMessage`.
 - Email templates in Liquid (ADR 029): an email is an `IEmail` record rendered by `LiquidEmailRenderer` (Fluid) from its `Subject`, `Text` and `Html` files and a shared layout, and sent with both bodies.

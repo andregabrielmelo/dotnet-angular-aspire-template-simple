@@ -7,9 +7,10 @@
 | [`codeql.yml`](codeql.yml) | pushes to `main`/`develop`, PRs into them, weekly | `CodeQL (<language>)` | Security and quality scan of the C#, the TypeScript and the workflows |
 | [`docs.yml`](docs.yml) | PRs that touch the docs; pushes to `main` that touch `docs/` | `Docs`, `Deploy to GitHub Pages` | Builds the Hugo site; on `main`, deploys it to Pages |
 | [`pr-conventions.yml`](pr-conventions.yml) | every PR | `Gitflow branch`, `Conventional Commits` | Branch name and target, commit messages |
+| [`publish.yml`](publish.yml) | pushes to `main` (a merged release or hotfix); manual on `main` | `Publish`, `Deploy` | Pushes the images to ghcr.io, tagged with the commit, and attaches the Compose file; then deploys them to the server over SSH, once `DEPLOY_HOST` is set |
 | [`secret-scan.yml`](secret-scan.yml) | every PR, pushes to `main`/`develop` | `Secret scan` | gitleaks over the whole history |
 
-A change goes through them like this. A feature PR into `develop` runs the build workflows for the sides it touches, plus CodeQL, the conventions and the secret scan. A release PR into `main` runs the same checks.
+A change goes through them like this. A feature PR into `develop` runs the build workflows for the sides it touches, plus CodeQL, the conventions and the secret scan. A release PR into `main` runs the same checks. Merging it runs `publish.yml`, which leaves the images in the registry and the Compose file in the run, then deploys them to the server ([`deploying.md`](../../docs/content/guides/deploying.md), Automatic deploys).
 
 ## `backend.yml`
 
@@ -62,12 +63,56 @@ Runs [gitleaks](https://github.com/gitleaks/gitleaks) over the **whole git histo
 - **If it catches a real secret, rotate it first.** Removing it from the branch doesn't un-leak it. Then rewrite the branch's history before it merges.
 - Run it locally with `gitleaks git .` ([install](https://github.com/gitleaks/gitleaks#installing)).
 
+## `publish.yml`
+
+It runs on every push to `main`, which happens when a `release/*` or `hotfix/*` PR merges. It follows [Aspire's app lifecycle](https://aspire.dev/deployment/app-lifecycle/): CI builds and pushes, and the server only pulls and runs. The first job, **`Publish`**:
+1. Restores the Aspire CLI from the tool manifest (`backend/.config/dotnet-tools.json`, pinned, kept current by Dependabot), instead of `curl | bash`.
+2. Restores the solution (`dotnet restore AppTemplate.slnx --locked-mode`). The `migrations` image is an EF migration bundle, which `aspire do push` makes by running `dotnet ef` on the API and Infrastructure projects, and that needs their NuGet assets (NETSDK1004 without them).
+3. Logs in to `ghcr.io` with the workflow's `GITHUB_TOKEN` (`packages: write`). A package that already exists, such as one first pushed by hand, also has to list this repository with the Write role under its Package settings, Manage Actions access, or the push fails with `permission_denied: write_package`.
+4. Runs `aspire do push`. It builds `web`, `migrations` and `angular` and pushes them as `ghcr.io/<owner>/<repo>/<name>:<commit SHA>`. The AppHost reads the tag from `Deployment__ImageTag` and the registry from the `registry-endpoint` and `registry-repository` parameters (`Parameters__registry_endpoint`, `Parameters__registry_repository`, lowercased for GHCR).
+5. Runs `aspire publish` and uploads `docker-compose.yaml` with `env.template` as the `deployment-<sha>` artifact, kept 90 days. The template is the `.env` it writes with every variable blank. The step fails rather than upload a `.env` with values in it, since anyone signed in to GitHub can download a public repository's artifacts.
+6. Writes the image references and the deploy commands to the run's summary.
+
+Then **`Deploy`**, which skips until the repository variable `DEPLOY_HOST` is set:
+1. Downloads the run's `deployment-<sha>` artifact. The job has no token (`permissions: {}`): an artifact of the same run needs none.
+2. Connects to `deploy@$DEPLOY_HOST` with the `DEPLOY_SSH_KEY` secret, trusting only the host key in `DEPLOY_KNOWN_HOSTS`, and runs [`deploy/server/deploy.sh`](../../deploy/server/deploy.sh) with the commit's SHA and the Compose file on standard input. The key's line in the server's `authorized_keys` forces that script (`restrict,command=...`), so the key can't open a shell. The script refuses a release whose Compose file differs from the server's, and fails the job.
+
+Both secrets live in the `production` environment, so only `Deploy` can read them, not the `Publish` job, which runs the build's NuGet and npm packages; required reviewers on that environment make each deploy wait for approval. The job-level `if` reads `vars.DEPLOY_HOST`, so it must be a repository variable: environment variables aren't known yet when the `if` is evaluated.
+
+It doesn't run the tests again: a PR merges into `main` only once `Backend` and `Frontend` pass. To deploy or roll back by hand, run `~/apptemplate/deploy.sh <commit SHA>` on the server. Run the workflow again from the Actions tab (Publish → Run workflow, on `main`) if a push failed. If the images' GHCR packages were first pushed by hand, give this repository write access in each package's settings (Manage Actions access), or the push is refused.
+
+## `codeql.yml`
+
+[CodeQL](https://codeql.github.com/) analyzes `csharp`, `javascript-typescript` and `actions` (the workflows themselves) with the `security-and-quality` queries, as ardalis/CleanArchitecture and jasontaylordev/CleanArchitecture do. `build-mode: none` reads the source without building it, so it needs no SDK or Node. It runs on pushes to `main`/`develop`, PRs into them, and weekly, so new queries reach unchanged code. Findings appear in the Security tab (Code scanning) and on the PR.
+
+## `docs.yml`
+
+It runs on PRs that touch `docs/**`, `backend/src/**`, `frontend/src/**` or `scripts/check-doc-snippets.py`, since a snippet goes stale when the code it quotes changes. Its job, **`Docs`**:
+- runs `scripts/check-doc-snippets.py`, which checks that the code the `docs/content/stack` pages quote still matches the code;
+- builds the Hugo site, with the `hugo-book` theme fetched fresh each run.
+
+On pushes to `main` that touch `docs/**`, it also deploys the site to GitHub Pages (`Deploy to GitHub Pages`). That requires Pages to be enabled for the repo with the source set to "GitHub Actions" (Settings → Pages).
+
+## `pr-conventions.yml`
+
+It runs on every PR and enforces the [Git workflow rules](../CONTRIBUTING.md#branching-gitflow) in plain shell, with no third-party actions:
+- **Gitflow branch:** `feature/*` may only target `develop`. Only `release/*` and `hotfix/*` may target `main`.
+- **Conventional Commits:** every non-merge commit in the PR must match `<type>[(scope)][!]: <description>`.
+
+## `secret-scan.yml`
+
+Runs [gitleaks](https://github.com/gitleaks/gitleaks) over the **whole git history** on every PR and on pushes to `main`/`develop`, and fails on anything that looks like a credential: cloud keys, private keys, tokens, connection strings with passwords. It scans every commit, not only the PR's, because a secret removed in a later commit is still leaked.
+- **CLI, not `gitleaks-action`.** It downloads the gitleaks release archive pinned by version and SHA-256 (`GITLEAKS_VERSION`/`GITLEAKS_SHA256`, from the release's `checksums.txt`). `gitleaks-action` needs a paid license for organization-owned repositories, so the CLI keeps the scan working if the repository moves to one. Dependabot can't bump a downloaded binary, so update both values together by hand.
+- **Fingerprints only.** `.gitleaksignore` lists the history's false positives by fingerprint (printed in the log): truncated example access tokens that an earlier OpenAPI contract and its generated types contained. Add a fingerprint only for a genuine false positive, with a comment saying what it is. Never exempt whole paths or file types.
+- **If it catches a real secret, rotate it first.** Removing it from the branch doesn't un-leak it. Then rewrite the branch's history before it merges.
+- Run it locally with `gitleaks git .` ([install](https://github.com/gitleaks/gitleaks#installing)).
+
 ## Conventions shared by every workflow
 
 - **Triggers:** build workflows run on `push` to the two long-lived [Gitflow](../CONTRIBUTING.md#branching-gitflow) branches (`main`, `develop`) and on pull requests into them, not on pushes to every branch. That way a `feature/*` branch with an open PR runs once, not twice. Use `workflow_dispatch` (the "Run workflow" button) to build a branch that has no PR yet.
 - **Path filters:** `backend.yml`, `frontend.yml` and `docs.yml` run only when their side changed. See [Required checks](#required-checks) for what that means on PRs into `main`.
-- **Concurrency:** a newer commit on the same PR cancels the in-progress run. Runs on `main` and `develop` are never cancelled, so their status history stays complete.
-- **Least-privilege token:** every workflow declares `permissions:` explicitly, and they default to `contents: read`. A job that needs more asks for it itself: `security-events: write` for CodeQL, and `pages: write` for the Pages deploy.
+- **Concurrency:** a newer commit on the same PR cancels the in-progress run. Runs on `main` and `develop` are never cancelled, so their status history stays complete. `publish.yml` never cancels a run.
+- **Least-privilege token:** every workflow declares `permissions:` explicitly, and they default to `contents: read`. A job that needs more asks for it itself: `packages: write` for the publish job (and none at all for its deploy job), `security-events: write` for CodeQL, and `pages: write` for the Pages deploy.
 - **Pinned actions:** every `uses:` points at a full commit SHA with the version as a trailing comment (e.g. `actions/checkout@<sha> # v7.0.1`). Tags are mutable and SHAs aren't. Dependabot (`.github/dependabot.yml`, `github-actions` ecosystem, grouped into one PR against `develop`) keeps both the SHA and the comment current, so don't hand-edit one without the other. Tools are pinned too: the Aspire CLI, csharpier and dotnet-ef in the .NET tool manifest, and gitleaks by checksum.
 - **`persist-credentials: false`** on every checkout, since no workflow pushes back to the repo. Without it, the token stays in `.git/config` for later steps.
 - **`timeout-minutes`** on every job, so a hung job doesn't burn the 6-hour default.
@@ -99,4 +144,5 @@ Their commits are `build(deps): ...` / `build(deps-dev): ...`, so the Convention
 ![Backend](https://github.com/<owner>/<repo>/actions/workflows/backend.yml/badge.svg)
 ![Frontend](https://github.com/<owner>/<repo>/actions/workflows/frontend.yml/badge.svg)
 ![CodeQL](https://github.com/<owner>/<repo>/actions/workflows/codeql.yml/badge.svg)
+![Publish](https://github.com/<owner>/<repo>/actions/workflows/publish.yml/badge.svg)
 ```
