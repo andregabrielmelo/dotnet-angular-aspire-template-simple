@@ -31,7 +31,10 @@ public static class AntiforgeryConfigurations
             options.Cookie.Name = "apptemplate_antiforgery";
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-            // UseSecurityHeaders sends X-Frame-Options: DENY on every response.
+            // The whole site, not the forwarded PathBase (/api), which would be the default.
+            options.Cookie.Path = "/";
+            // Antiforgery would add X-Frame-Options: SAMEORIGIN to the token response. Framing is
+            // the host's call: the gateway sends X-Frame-Options: DENY on every response.
             options.SuppressXFrameOptionsHeader = true;
         });
 

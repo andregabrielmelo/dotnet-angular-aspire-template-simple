@@ -137,6 +137,13 @@ public static class RateLimitingConfigurations
                         options.KnownProxies.Add(IPAddress.Parse(proxy));
                     }
 
+                    // Every trusted hop, not only the last: behind a published gateway, a reverse
+                    // proxy on the host sets the client's address, reaches the gateway through
+                    // Docker's port mapping (from the Compose network's gateway address), and the
+                    // gateway appends that peer. The walk stops at the first address that isn't
+                    // trusted, so what a client wrote is never read.
+                    options.ForwardLimit = null;
+
                     foreach (var network in settings.Value.KnownNetworks)
                     {
                         options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
@@ -148,7 +155,11 @@ public static class RateLimitingConfigurations
                     options.ForwardedHeaders =
                         options.KnownProxies.Count == 0 && options.KnownIPNetworks.Count == 0
                             ? ForwardedHeaders.None
-                            : ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                            : ForwardedHeaders.XForwardedFor
+                                | ForwardedHeaders.XForwardedProto
+                                // The prefix the proxy strips (/api), as PathBase, so the API
+                                // reference links under it.
+                                | ForwardedHeaders.XForwardedPrefix;
                 }
             );
 
