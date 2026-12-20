@@ -105,11 +105,7 @@ public class Project(UserId ownerId, ProjectName name)
 
     public bool IsOwnedBy(UserId? userId) => userId == OwnerId;
 
-    public Project Rename(ProjectName newName)
-    {
-        Name = newName;
-        return this;
-    }
+    public void Rename(ProjectName newName) => Name = newName;
 }
 ```
 

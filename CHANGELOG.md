@@ -6,6 +6,8 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Added
 
+- Claude Code rules in `.claude/rules/`, each loaded for the paths it names: backend conventions, endpoints, use cases, results and exceptions, the domain model, persistence, testing and the frontend, with steps and checklists built on the `User` slice.
+- Design principles (KISS, YAGNI, DRY, SOLID, CQS, fail fast, and what wins when they collide) in `AGENTS.md`, explained in `docs/content/principles.md`.
 - A production deployment published by the AppHost (ADR 033): a Docker Compose file with a YARP gateway (routes, SPA fallback, security headers, Scalar's own CSP) on `127.0.0.1:8080`, behind a reverse proxy on the host (`deploy/nginx/`), images pushed to a registry and tagged with the commit, and `publish.yml` with an SSH `Deploy` job running `deploy/server/deploy.sh`.
 - Migrations as an EF Core bundle the API waits for in the Compose file (`AddEFMigrations`, ADR 034).
 - The API trusts `X-Forwarded-Prefix` from its known proxies, as its `PathBase`, and walks back through every trusted hop (`ForwardLimit = null`); the Angular dev proxy sends the prefix too.
@@ -31,6 +33,7 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Changed
 
+- `User.UpdateName` and `UpdatePhoneNumber` return nothing (CQS), as does the guide's `Project.Rename`.
 - The frontend's folders follow Ismaestro/angular-example-app (ADR 032): `core/` by kind, `shared/` for what features reuse, and `features/<feature>/` with its own routes, pages, components and services; `npm run lint` checks it (`check-structure.mjs`). The generated API types moved to `core/types/api-types.ts`.
 - The confirmation and reset links carry their code in the fragment (`/auth/confirm-email#userId=…&code=…`), never the query string, and the pages clear it from the address. `AccountEmailSender` is gone (ADR 029).
 - `IEmailSender` sends an `IEmail` template, or a message given whole with a text and an optional HTML body.
