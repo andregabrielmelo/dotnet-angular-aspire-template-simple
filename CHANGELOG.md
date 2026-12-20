@@ -4,6 +4,12 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-20
+
+### Fixed
+
+- `main` builds again: resolving the conflict when `main` was merged into `release/2.0.0` kept 1.2.1's signature of `IdentityService`'s private `SendEmailConfirmationAsync`, without the `CancellationToken` its body and callers use, so 2.0.0 didn't compile.
+
 ## [2.0.0] - 2026-12-20
 
 Breaking for code built on 1.x: .NET 11 and Aspire 17, the shared kernel and results from the `Redakas.SharedKernel` and `Redakas.Results` packages, a folder per endpoint with renamed use case types, the JWT key always required and `AccountLinks:ClientUrl` renamed to `WebApp:Url`, account email links with their codes in the fragment, and the frontend's new folders (`core/types/api-types.ts`). The ADRs named below say why.
@@ -61,6 +67,7 @@ Releases 1.0.0 (2026-11-12) to 1.2.1 were made without changelog sections of the
 - Docs: a patterns page and an FAQ.
 - Derived from [dotnet-angular-aspire-template](https://github.com/andregabrielmelo/dotnet-angular-aspire-template) at commit 84209d9, keeping the features most projects use. The removed features (background jobs, outbox and inbox, auditing, caching, file storage, ETags, API versioning, third-party sign-in, the custom password reset endpoint, business metrics and the end-to-end tests) remain in that repository.
 
-[Unreleased]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/compare/e7d6364...v2.0.0
 [1.2.1]: https://github.com/andregabrielmelo/dotnet-angular-aspire-template-simple/tree/e7d6364
