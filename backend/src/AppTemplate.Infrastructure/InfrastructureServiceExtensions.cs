@@ -1,7 +1,12 @@
+using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Data;
 using AppTemplate.Infrastructure.Data.Interceptors;
 using AppTemplate.Infrastructure.Data.Queries;
+using AppTemplate.Infrastructure.Email;
+using AppTemplate.Infrastructure.Email.Templates;
+using AppTemplate.Infrastructure.Email.Templates.EmailConfirmation;
+using AppTemplate.Infrastructure.Email.Templates.PasswordReset;
 using AppTemplate.Infrastructure.Identity;
 using AppTemplate.UseCases.Constants;
 using AppTemplate.UseCases.Interfaces;
@@ -161,9 +166,15 @@ public static class InfrastructureServiceExtensions
         // Bearer tokens for non-browser clients, next to the cookie (ADR 018).
         builder.Services.AddTokenAuthentication();
 
+        // Email (ADR 029): the SMTP sender, the Liquid renderer, and one template per email.
         builder
-            .Services.AddScoped<IEmailSender<ApplicationUser>, AccountEmailSender>()
-            .AddTransient<IIdentityService, IdentityService>()
+            .Services.AddSingleton<LiquidEmailRenderer>()
+            .AddScoped<IEmailSender, MimeKitEmailSender>()
+            .AddSingleton<IEmailTemplate<EmailConfirmationEmail>, EmailConfirmationEmailTemplate>()
+            .AddSingleton<IEmailTemplate<PasswordResetEmail>, PasswordResetEmailTemplate>();
+
+        builder
+            .Services.AddTransient<IIdentityService, IdentityService>()
             .AddTransient<ITokenClaimsService, IdentityTokenClaimService>();
 
         logger.LogInformation("{Project} services registered", "Infrastructure");

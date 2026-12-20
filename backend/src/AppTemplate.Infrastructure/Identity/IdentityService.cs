@@ -1,8 +1,10 @@
-using System.Globalization;
 using System.Text;
 using AppTemplate.Core.Aggregates.UserAggregate;
+using AppTemplate.Core.Interfaces;
 using AppTemplate.Core.ValueObjects;
 using AppTemplate.Infrastructure.Data;
+using AppTemplate.Infrastructure.Email.Templates.EmailConfirmation;
+using AppTemplate.Infrastructure.Email.Templates.PasswordReset;
 using AppTemplate.UseCases.Authentication;
 using AppTemplate.UseCases.Authorization;
 using AppTemplate.UseCases.Interfaces;
@@ -10,7 +12,6 @@ using AppTemplate.UseCases.Users;
 using Ardalis.GuardClauses;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
-using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace AppTemplate.Infrastructure.Identity;
@@ -19,26 +20,21 @@ namespace AppTemplate.Infrastructure.Identity;
 /// <see cref="IIdentityService"/> over ASP.NET Core Identity: <see cref="UserManager{TUser}"/> for
 /// accounts, codes, passwords and roles, and <see cref="SignInManager{TUser}"/> for password checks
 /// with lockout and for the session cookie (ADR 015). Codes travel
-/// Base64Url-encoded in the links <see cref="AccountEmailSender"/> sends, as Identity's own API
-/// endpoints do.
+/// Base64Url-encoded, as Identity's own API endpoints do, in the fragment of the links in the
+/// account emails it sends through <see cref="IEmailSender"/> (<see cref="EmailConfirmationEmail"/>,
+/// <see cref="PasswordResetEmail"/>; ADR 029).
 /// </summary>
 public sealed class IdentityService(
     ApplicationDatabaseContext db,
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    IEmailSender<ApplicationUser> accountEmails,
-    IOptions<WebAppSettings> webApp
+    IEmailSender emails
 ) : IIdentityService
 {
     private readonly ApplicationDatabaseContext _db = db;
     private readonly UserManager<ApplicationUser> _userManager = userManager;
     private readonly SignInManager<ApplicationUser> _signInManager = signInManager;
-    private readonly IEmailSender<ApplicationUser> _accountEmails = accountEmails;
-    private readonly IOptions<WebAppSettings> _webApp = webApp;
-
-    // The web app's pages that take the emailed codes.
-    private const string ConfirmEmailPath = "/auth/confirm-email";
-    private const string ResetPasswordPath = "/auth/reset-password";
+    private readonly IEmailSender _emails = emails;
 
     public async Task<Result<UserId>> CreateUserAsync(
         UserName name,
@@ -210,14 +206,18 @@ public sealed class IdentityService(
             candidate => candidate.ProfileId == userId,
             cancellationToken
         );
-        await SendEmailConfirmationAsync(account);
+        await SendEmailConfirmationAsync(account, cancellationToken);
     }
 
     // TODO: I think it should only work by passing userId instead of e-mail
     public async Task SendEmailConfirmationAsync(
         EmailAddress email,
         CancellationToken cancellationToken
-    ) => await SendEmailConfirmationAsync(await _userManager.FindByEmailAsync(email.Address));
+    ) =>
+        await SendEmailConfirmationAsync(
+            await _userManager.FindByEmailAsync(email.Address),
+            cancellationToken
+        );
 
     public async Task<Result> ConfirmEmailAsync(
         UserId userId,
@@ -268,12 +268,7 @@ public sealed class IdentityService(
         var passwordResetToken = await _userManager.GeneratePasswordResetTokenAsync(account);
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(passwordResetToken));
 
-        var link = QueryHelpers.AddQueryString(
-            _webApp.Value.Link(ResetPasswordPath),
-            new Dictionary<string, string?> { ["email"] = account.Email, ["code"] = code }
-        );
-
-        await _accountEmails.SendPasswordResetLinkAsync(account, account.Email!, link);
+        await _emails.SendAsync(new PasswordResetEmail(account.Email!, code), cancellationToken);
     }
 
     public async Task<Result> ResetPasswordAsync(
@@ -337,7 +332,10 @@ public sealed class IdentityService(
         return changed.ToApplicationResult();
     }
 
-    private async Task SendEmailConfirmationAsync(ApplicationUser? account)
+    private async Task SendEmailConfirmationAsync(
+        ApplicationUser? account,
+        CancellationToken cancellationToken
+    )
     {
         if (account is null || account.EmailConfirmed)
         {
@@ -349,15 +347,9 @@ public sealed class IdentityService(
         );
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(emailConfirmationToken));
 
-        var link = QueryHelpers.AddQueryString(
-            _webApp.Value.Link(ConfirmEmailPath),
-            new Dictionary<string, string?>
-            {
-                ["userId"] = account.ProfileId.Value.ToString(CultureInfo.InvariantCulture),
-                ["code"] = code,
-            }
+        await _emails.SendAsync(
+            new EmailConfirmationEmail(account.Email!, account.ProfileId, code),
+            cancellationToken
         );
-
-        await _accountEmails.SendConfirmationLinkAsync(account, account.Email!, link);
     }
 }

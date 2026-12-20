@@ -49,12 +49,11 @@ public class AccountCodeProtection(PostgresDatabaseFixture database)
         );
         await identity.SendEmailConfirmationAsync(created.ShouldSucceed(), cancellationToken);
         var code = QueryHelpers
-            .ParseQuery(Emails.LastLinkTo(email.Address).Query)["code"]
+            .ParseQuery(Emails.LastLinkTo(email.Address).Fragment.TrimStart('#'))["code"]
             .ToString();
 
         await using var otherInstance = await PostgresDatabaseFixture.ServicesForAsync(
-            DbContext.Database.GetConnectionString()!,
-            Emails
+            DbContext.Database.GetConnectionString()!
         );
         using var scope = otherInstance.CreateScope();
         var confirmed = await scope

@@ -52,22 +52,27 @@ A paged collection sorts and searches on the server ([ADR 027]({{< relref "archi
 
 `IEmailSender` (`Core/Interfaces/IEmailSender.cs`) sends through MailKit to the `Mailserver` host, which is Mailpit when you run the AppHost. Open the `mailpit` resource's http endpoint in the Aspire dashboard to read what was sent.
 
-1. Inject `IEmailSender` into the handler (or domain event handler) that decides to send, and call `SendAsync(to, subject, body, cancellationToken)`. The sender is `Mailserver:FromAddress`.
-2. Keep addresses and subjects in an options class rather than in code ([Add a setting](#add-a-setting)).
-3. In functional tests the factory replaces the sender with `FakeEmailSender`. Assert on `factory.EmailSender.Sent`, as the recipe below does.
-4. Don't log the email address or body. They're personal data, and nothing redacts logs.
+An email is a template ([ADR 029]({{< relref "architecture-decisions/adr-029-email-templates-and-fragment-links" >}})); copy `Infrastructure/Email/Templates/PasswordReset/`:
+
+1. **The record:** `public sealed record WelcomeEmail(string To, string Name) : IEmail;` with data only (names, ids, codes), never a link or wording. Put it next to its template, or in Core next to its aggregate when Core sends it.
+2. **The template class**, `IEmailTemplate<WelcomeEmail>`: `Name` is its folder, and `Values` the values the files read besides the record, such as a link built with `WebAppSettings.Link` (or `LinkWithFragment` for a code or token, which must never be in the query string).
+3. **The Liquid files** in `Templates/Welcome/`: `Subject.liquid` (one line), `Text.liquid` and `Html.liquid`, reading the record's properties in camelCase (`{{ name }}`) and the values (`{{ link }}`). Use `{% render 'Shared/Button.liquid', label: '…', url: link %}` and `Shared/Footer.liquid`. Never `raw`: the renderer encodes every value in the HTML.
+4. **Register it** in `InfrastructureServiceExtensions`: `.AddSingleton<IEmailTemplate<WelcomeEmail>, WelcomeEmailTemplate>()`. `LiquidEmailRendererRender.EveryEmailHasARegisteredTemplate` fails until you do.
+5. **Send it** from the handler (or domain event handler) that decides to: `await emailSender.SendAsync(new WelcomeEmail(to, name), cancellationToken);`. The sender is `Mailserver:FromAddress`.
+6. **Test it:** a case in `LiquidEmailRendererRender` for its subject, link and encoding, and in functional tests assert on `factory.EmailSender.Sent`, which holds it rendered.
+7. Don't log the address, subject or body. They're personal data, and nothing redacts logs.
 
 Sending inside the request adds the SMTP round trip to its time, and a failure isn't retried. For mail that must arrive, use a transactional outbox (see the full template).
 
 ## Send an account email
 
-Emails that carry an Identity code (confirmation, password reset, and anything like them you add, such as an email change) go through ASP.NET Core Identity, not straight through `IEmailSender` ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}})):
+Emails that carry an Identity code (confirmation, password reset, and anything like them you add, such as an email change) get their code from ASP.NET Core Identity, in `IdentityService` ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}})):
 1. **Port:** add a method to `UseCases/Interfaces/IIdentityService.cs`, taking and returning only the application's types (`UserId`, `EmailAddress`, `Result`).
-2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and build the link with `WebAppSettings.Link(path)`, which starts from `WebApp:Url`, adding the code as a query parameter. Put the path in a constant next to `ConfirmEmailPath` and `ResetPasswordPath`.
-3. **The email:** send it through `AccountEmailSender` (Identity's `IEmailSender<ApplicationUser>`), adding a method for a new kind of email.
+2. **Code and link:** in `Infrastructure/Identity/IdentityService.cs`, generate the code with `UserManager` (`Generate...TokenAsync`), Base64Url-encode it (`Encode`), and send an email record carrying it ([Send an email](#send-an-email)) through `IEmailSender`, as `SendPasswordResetAsync` does.
+3. **The link:** its template builds it with `WebAppSettings.LinkWithFragment(path, parameters)`, so the code is in the fragment (`#email=…&code=…`), which browsers never send to a server.
 4. **The endpoints:** a use case and an anonymous endpoint that takes the code back, with the `authentication` rate limit policy ([Limit one endpoint](#limit-one-endpoint)). The endpoint that sends answers the same whether or not the address has an account (202), and the one that takes the code answers a wrong or expired one with a 400 on `code` (`InvalidCodeResult`).
-5. **The page:** a route in `frontend/src/app/features/auth/auth.routes.ts` at the link's path, reading its query parameters as inputs, and a call in `account-service.ts`.
-6. **Tests:** `IdentityServiceEmailFlows` (integration, with the fixture's recording sender) and a functional test per endpoint that follows the link (`factory.EmailSender.LastLinkQueryTo(email)`). Add the anonymous route to `EndpointAuthorization`.
+5. **The page:** a route in `frontend/src/app/features/auth/auth.routes.ts` at the link's path, reading the fragment once with `takeFragmentParams()` (`core/router/fragment-params.ts`), which also clears it from the address, and a call in `account-service.ts`.
+6. **Tests:** `IdentityServiceEmailFlows` (integration, with the fixture's recording sender) and a functional test per endpoint that follows the link (`factory.EmailSender.LastLinkParamsTo(email)`). Add the anonymous route to `EndpointAuthorization`.
 
 Never log the link, the code or the address. The codes are protected with Data Protection keys kept in Postgres, so a link works on every instance and after a restart.
 

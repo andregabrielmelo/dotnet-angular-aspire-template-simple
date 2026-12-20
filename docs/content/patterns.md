@@ -47,7 +47,7 @@ An aggregate records what happened (`RegisterDomainEvent`), and handlers react a
 
 Core and UseCases declare what they need from the outside world as interfaces (**ports**), and Infrastructure implements them (**adapters**):
 
-- `Core/Interfaces/IEmailSender` → `Infrastructure/Email/MimeKitEmailSender`
+- `Core/Interfaces/IEmailSender` → `Infrastructure/Email/MimeKitEmailSender`, which renders each `IEmail` with its Liquid template (`LiquidEmailRenderer`, ADR 029)
 - `UseCases/Interfaces/IIdentityService` → `Infrastructure/Identity/IdentityService`, over ASP.NET Core Identity ([ADR 013]({{< relref "architecture-decisions/adr-013-user-management-aspnetcore-identity" >}}))
 - `UseCases/Interfaces/ITokenClaimsService` → `Infrastructure/Identity/IdentityTokenClaimService`, eShopOnWeb's token service ([ADR 018]({{< relref "architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients" >}}))
 

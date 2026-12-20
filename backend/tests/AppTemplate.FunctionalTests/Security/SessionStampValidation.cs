@@ -72,7 +72,7 @@ public class SessionStampValidation(SessionClockFactory factory)
                 new { email = user.Email.Address },
                 Cancellation
             );
-        var link = factory.EmailSender.LastLinkQueryTo(user.Email.Address);
+        var link = factory.EmailSender.LastLinkParamsTo(user.Email.Address);
         (
             await factory
                 .CreateClient()

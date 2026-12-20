@@ -20,7 +20,7 @@ public class AuthForgotPasswordPost(CustomWebApplicationFactory<Program> factory
 
         (await Forgot(user.Email.Address)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
-        var link = factory.EmailSender.LastLinkQueryTo(user.Email.Address);
+        var link = factory.EmailSender.LastLinkParamsTo(user.Email.Address);
         link["email"].ShouldBe(user.Email.Address);
         link["code"].ShouldNotBeNullOrEmpty();
     }

@@ -52,7 +52,9 @@ Everything is an environment variable (`Section__Key`); `appsettings.json` only 
 | `ASPNETCORE_ENVIRONMENT` | yes | `Production`. Never `Development`: it seeds demo accounts and maps the health probes and API reference without protection. |
 | `ConnectionStrings__apptemplate` | yes | Postgres. A secret: keep it in your platform's secret store, not in an image or a file in the repository. |
 | `ConnectionStrings__cache` | no | Redis for HybridCache's L2. Without it, each instance caches in memory only. With several instances, set it, or another instance may serve a stale entry for up to the local lifetime. |
-| `Mailserver__Hostname`, `Mailserver__Port`, `Mailserver__FromAddress` | yes | The sender connects without credentials (`MimeKitEmailSender`, `SecureSocketOptions.Auto`). Use a relay that accepts the API, or add a user name and password to `MailserverConfiguration` first. |
+| `Mailserver__Hostname`, `Mailserver__Port`, `Mailserver__FromAddress` | yes | The SMTP server and the sender of every email. |
+| `Mailserver__Username`, `Mailserver__Password` | with a provider that needs a login | Both or neither. The password is a secret (with Resend: user name `resend`, an API key). |
+| `Mailserver__Security` | with a login | `SslOnConnect` (port 465) or `StartTls` (port 587); startup refuses a login over anything that can fall back to plain text. `Auto` by default, for a relay without a login. |
 | `WebApp__Url` | yes | The public URL of the app (`https://app.example.com`). Confirmation and reset links open it. |
 | `Authentication__Jwt__SigningKey` | yes | Signs the bearer tokens of `POST /auth/token` ([ADR 018]({{< relref "architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients" >}})). At least 32 random bytes (`openssl rand -base64 32`), the same on every instance. A secret: anyone holding it can sign a token for any user. Rotating it invalidates every token. Through the AppHost it's the `jwt-signing-key` parameter, generated when none is set, so set it to keep tokens valid across deployments. |
 | `Authentication__Jwt__TokenLifetimeMinutes` | no | 15 by default. Tokens can't be revoked before they expire, so keep it short. |
