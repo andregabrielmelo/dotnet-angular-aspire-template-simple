@@ -1,4 +1,5 @@
 using System.Net;
+using AppTemplate.Infrastructure;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
@@ -29,19 +30,13 @@ public static class OptionConfigurations
             .ValidateOnStart();
 
         services
-            .AddOptions<AccountLinkSettings>()
-            .Bind(configuration.GetSection(AccountLinkSettings.SectionName))
+            .AddOptions<WebAppSettings>()
+            .Bind(configuration.GetSection(WebAppSettings.SectionName))
             .Validate(
-                links =>
-                    Uri.TryCreate(links.ClientUrl, UriKind.Absolute, out var url)
+                webApp =>
+                    Uri.TryCreate(webApp.Url, UriKind.Absolute, out var url)
                     && (url.Scheme == Uri.UriSchemeHttps || url.Scheme == Uri.UriSchemeHttp),
-                "AccountLinks:ClientUrl must be the web app's absolute http(s) URL."
-            )
-            .Validate(
-                links =>
-                    links.ConfirmEmailPath.StartsWith('/')
-                    && links.ResetPasswordPath.StartsWith('/'),
-                "AccountLinks paths must start with '/'."
+                "WebApp:Url must be an absolute http or https URL."
             )
             .ValidateOnStart();
 
@@ -64,6 +59,10 @@ public static class OptionConfigurations
             .Validate(
                 proxies => proxies.KnownProxies.All(proxy => IPAddress.TryParse(proxy, out _)),
                 "ForwardedHeaders:KnownProxies must be IP addresses."
+            )
+            .Validate(
+                proxies => proxies.KnownNetworks.All(network => IPNetwork.TryParse(network, out _)),
+                "ForwardedHeaders:KnownNetworks must be CIDR networks."
             )
             .ValidateOnStart();
 
@@ -89,14 +88,13 @@ public static class OptionConfigurations
             )
             .ValidateOnStart();
 
-        // Bearer tokens (ADR 018): the key is required outside Development, where a random one is
-        // made up per process when none is set.
+        // Bearer tokens (ADR 018): the key is always required. The AppHost passes it (a random one
+        // per run in Development); running the API alone, set it in user secrets.
         services
             .AddOptions<JwtSettings>()
             .Bind(configuration.GetSection(JwtSettings.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<JwtSettings>, JwtSettingsValidator>();
-        services.AddSingleton<IPostConfigureOptions<JwtSettings>, DevelopmentJwtSigningKey>();
 
         logger.LogInformation("{Project} were configured", "Options");
 

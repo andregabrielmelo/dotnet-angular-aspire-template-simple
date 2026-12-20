@@ -1,3 +1,4 @@
+using AppTemplate.Infrastructure;
 using AppTemplate.Infrastructure.Caching;
 using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
@@ -22,7 +23,7 @@ public class OptionsRegistration(CustomWebApplicationFactory<Program> factory)
     public static TheoryData<Type> WebOptions() =>
         [
             typeof(MailserverConfiguration),
-            typeof(AccountLinkSettings),
+            typeof(WebAppSettings),
             typeof(RateLimitSettings),
             typeof(ForwardedHeadersSettings),
             typeof(CachingSettings),
@@ -53,10 +54,11 @@ public class OptionsValidationAtStartup
 {
     [Theory]
     [InlineData("Mailserver:FromAddress", "", "FromAddress")]
-    [InlineData("AccountLinks:ClientUrl", "", "AccountLinks:ClientUrl")]
-    [InlineData("AccountLinks:ClientUrl", "/relative", "AccountLinks:ClientUrl")]
+    [InlineData("WebApp:Url", "", "WebApp:Url")]
+    [InlineData("WebApp:Url", "/relative", "WebApp:Url")]
     [InlineData("RateLimiting:AuthenticationPermitLimit", "0", "RateLimiting")]
     [InlineData("ForwardedHeaders:KnownProxies:0", "not-an-address", "KnownProxies")]
+    [InlineData("ForwardedHeaders:KnownNetworks:0", "10.0.0.4", "KnownNetworks")]
     [InlineData("Caching:LocalExpiration", "00:00:00", "Caching")]
     [InlineData("Caching:LocalExpiration", "00:20:00", "Caching")]
     [InlineData("Caching:Profiles:Short:LocalExpiration", "00:00:00", "Caching:Profiles")]
@@ -72,7 +74,7 @@ public class OptionsValidationAtStartup
                 {
                     // Valid values for the required settings, so only the one under test fails.
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                     ["Authentication:Jwt:SigningKey"] =
                         CustomWebApplicationFactory<Program>.JwtSigningKey,
                     [key] = value,
@@ -96,7 +98,7 @@ public class OptionsValidationAtStartup
                 new Dictionary<string, string?>
                 {
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                     ["Authentication:Jwt:SigningKey"] =
                         CustomWebApplicationFactory<Program>.JwtSigningKey,
                 }
@@ -108,23 +110,25 @@ public class OptionsValidationAtStartup
     }
 
     [Fact]
-    public async Task MakesUpASigningKeyInDevelopmentWhenNoneIsSet()
+    public async Task RequiresASigningKeyInDevelopmentToo()
     {
+        // The AppHost generates one per run; nothing in the API makes one up.
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?>
                 {
                     ["Mailserver:FromAddress"] = "noreply@app.test",
-                    ["AccountLinks:ClientUrl"] = CustomWebApplicationFactory<Program>.ClientUrl,
+                    ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
                 }
             )
             .Build();
         using var provider = Register(configuration, Environments.Development);
 
-        await Should.NotThrowAsync(() => ValidateAsync(provider));
-        provider
-            .GetRequiredService<IOptions<JwtSettings>>()
-            .Value.SigningKey.Length.ShouldBeGreaterThanOrEqualTo(JwtSettings.MinimumKeyBytes);
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
+        );
+
+        exception.Message.ShouldContain("Authentication:Jwt:SigningKey");
     }
 
     /// <summary>Validates the options the way <c>Host.StartAsync</c> does.</summary>

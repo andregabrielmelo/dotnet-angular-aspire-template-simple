@@ -54,10 +54,10 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
         var services = builder.Services;
         services.Replace(ServiceDescriptor.Scoped(_ => Substitute.For<IDomainEventDispatcher>()));
-        // What Web provides: the email sender, account links, the token settings, and the
+        // What Web provides: the email sender, the web app's URL, the token settings, and the
         // authentication services SignInManager is built with (it issues nothing here).
         services.AddSingleton<IEmailSender>(emails);
-        services.Configure<AccountLinkSettings>(links => links.ClientUrl = ClientUrl);
+        services.Configure<WebAppSettings>(webApp => webApp.Url = ClientUrl);
         services.Configure<JwtSettings>(jwt => jwt.SigningKey = JwtSigningKey);
         services.AddAuthentication();
         services.AddHttpContextAccessor();
