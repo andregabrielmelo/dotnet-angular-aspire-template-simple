@@ -33,6 +33,7 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Changed
 
+- The toaster loads once the browser is idle (`@defer`), which takes the initial bundle from 524 kB to 467 kB, under its 500 kB budget.
 - `User.UpdateName` and `UpdatePhoneNumber` return nothing (CQS), as does the guide's `Project.Rename`.
 - The frontend's folders follow Ismaestro/angular-example-app (ADR 032): `core/` by kind, `shared/` for what features reuse, and `features/<feature>/` with its own routes, pages, components and services; `npm run lint` checks it (`check-structure.mjs`). The generated API types moved to `core/types/api-types.ts`.
 - The confirmation and reset links carry their code in the fragment (`/auth/confirm-email#userId=…&code=…`), never the query string, and the pages clear it from the address. `AccountEmailSender` is gone (ADR 029).
