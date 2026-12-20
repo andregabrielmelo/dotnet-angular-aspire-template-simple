@@ -6,6 +6,8 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Added
 
+- Spartan UI (ADR 030): Helm components vendored in `shared/ui`, a light and dark theme from tokens that follows the system until toggled, a top bar with an account menu, and data tables (TanStack) that sort, search and page through the URL; `npm run lint` fails on palette colors (`check-tokens.mjs`).
+- Signal Forms (ADR 031): every error of a field is listed under it (`<app-field-errors>`), the API's 400 field errors included (`fieldErrorsFrom`); other failures show the API's `detail` through `problemMessage`.
 - Email templates in Liquid (ADR 029): an email is an `IEmail` record rendered by `LiquidEmailRenderer` (Fluid) from its `Subject`, `Text` and `Html` files and a shared layout, and sent with both bodies.
 - SMTP login: `Mailserver:Username`, `Password` and `Security`, with startup validation that a password only travels over TLS, and the matching `mailserver-*` AppHost parameters.
 - Bearer tokens for non-browser clients: `POST /auth/token`, accepted next to the session cookie (ADR 018), after NimblePros/eShopOnWeb's token service.
@@ -26,6 +28,7 @@ All notable changes to **this template** are documented here (not changes to pro
 
 ### Changed
 
+- The frontend's folders follow Ismaestro/angular-example-app (ADR 032): `core/` by kind, `shared/` for what features reuse, and `features/<feature>/` with its own routes, pages, components and services; `npm run lint` checks it (`check-structure.mjs`). The generated API types moved to `core/types/api-types.ts`.
 - The confirmation and reset links carry their code in the fragment (`/auth/confirm-email#userId=…&code=…`), never the query string, and the pages clear it from the address. `AccountEmailSender` is gone (ADR 029).
 - `IEmailSender` sends an `IEmail` template, or a message given whole with a text and an optional HTML body.
 - The base types and domain event dispatch come from the `Redakas.SharedKernel` package, and the `AppTemplate.SharedKernel` project and its persistence exceptions are gone (ADR 020).

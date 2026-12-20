@@ -516,7 +516,7 @@ Handlers never touch HTTP, EF Core or the `DbContext`. They return a result for 
    public static readonly Permission ProjectsRead = new(nameof(ProjectsRead), "projects:read");
    ```
 2. **`UseCases/Authorization/Role.cs`**: nothing to do for `Admin`, which gets `[.. Permission.List]`. A role that should have only some permissions lists them in its instance. Users get the new permission at their next sign-in or security stamp check, within 30 minutes.
-3. **`frontend/src/app/core/auth/permissions.ts`**: `ProjectsRead: 'projects:read'`, so the UI can show or hide things.
+3. **`frontend/src/app/core/enums/permissions.ts`**: `ProjectsRead: 'projects:read'`, so the UI can show or hide things.
 
 ## 6. Web: the endpoints
 
@@ -761,42 +761,60 @@ scripts/export-openapi.sh
 cd frontend && npm run api:generate
 ```
 
-`backend/openapi/v1.json` gains the `/projects` paths, and `frontend/src/app/core/api/api-types.ts` gains `ProjectRecord`, `CreateProjectRequest`, `RenameProjectRequest` and `PagedResultOfProjectRecord`. Commit both files. CI fails when either is stale.
+`backend/openapi/v1.json` gains the `/projects` paths, and `frontend/src/app/core/types/api-types.ts` gains `ProjectRecord`, `CreateProjectRequest`, `RenameProjectRequest` and `PagedResultOfProjectRecord`. Commit both files. CI fails when either is stale.
 
 ## 8. Frontend: the Angular feature
 
-Everything here lives in `frontend/src/app/features/projects/`. It mirrors `features/users/`.
+Everything here lives in `frontend/src/app/features/projects/`, laid out like every feature ([ADR 032]({{< relref "architecture-decisions/adr-032-frontend-structure" >}}); `npm run lint` checks it):
 
-**Types**, `projects-model.ts`. Aliases of the generated schemas, so a renamed field fails the build:
+```
+features/projects/
+  projects.routes.ts
+  pages/projects-page/                  projects-page.ts, .html, .spec.ts
+  components/project-form-dialog/       project-form-dialog.ts, .html
+  services/projects-service.ts          and its spec
+  types/projects-model.ts
+```
+
+It mirrors `features/users/`. Each component has its own folder, named for the entity and what it does, as `ng generate component features/projects/components/project-form-dialog` creates; add `testing/` or more components only when a file needs them. [The frontend]({{< relref "guides/frontend" >}}) has the full table and dialog examples; this step shows what's specific to a new feature.
+
+**Types**, `types/projects-model.ts`. Aliases of the generated schemas, so a renamed field fails the build:
 
 ```ts
-import { ApiSchema } from '../../core/api/api-schema';
+import type { ApiSchema } from '../../../core/types/api-schema';
 
-// Shapes returned by the Web API's /projects endpoints, generated from its OpenAPI document.
+// Shapes of the Web API's /projects endpoints, generated from its OpenAPI document.
 export type Project = ApiSchema<'ProjectRecord'>;
 export type ProjectPage = ApiSchema<'PagedResultOfProjectRecord'>;
 export type CreateProjectRequest = ApiSchema<'CreateProjectRequest'>;
 export type RenameProjectRequest = ApiSchema<'RenameProjectRequest'>;
 ```
 
-**HTTP calls**, `projects-service.ts`. Components never inject `HttpClient`, and ESLint enforces it:
+**HTTP calls**, `services/projects-service.ts`. Components never inject `HttpClient`, and ESLint enforces it:
 
 ```ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { CreateProjectRequest, Project, ProjectPage, RenameProjectRequest } from './projects-model';
-import { API_BASE } from '../../core/api/api-paths';
+import type { Observable } from 'rxjs';
+import { API_BASE } from '../../../core/constants/api-paths';
+import { type TableQuery, toQueryParams } from '../../../shared/components/data-table/table-query';
+import type {
+  CreateProjectRequest,
+  Project,
+  ProjectPage,
+  RenameProjectRequest,
+} from '../types/projects-model';
 
 const BASE = `${API_BASE}/projects`;
 
-/** The projects API (reached through the dev server proxy, see API_BASE). */
+/** The projects API. Writes return the project, which callers use as the new state. */
 @Injectable({ providedIn: 'root' })
 export class ProjectsService {
   private readonly http = inject(HttpClient);
 
-  list(page: number, perPage: number): Observable<ProjectPage> {
-    return this.http.get<ProjectPage>(BASE, { params: { page, per_page: perPage } });
+  /** One page, as the table's URL state asks for it. */
+  list(query: TableQuery): Observable<ProjectPage> {
+    return this.http.get<ProjectPage>(BASE, { params: toQueryParams(query) });
   }
 
   create(request: CreateProjectRequest): Observable<Project> {
@@ -815,111 +833,46 @@ export class ProjectsService {
 
 The browser sends the session cookie for you, and HttpClient adds the antiforgery token to requests other than GET.
 
-**The page**, `projects-page.ts`. It keeps the page number in the URL (`?page=2`, bound as an input by `withComponentInputBinding`), loads the list with `rxResource`, uses a reactive form, and reads validation messages from the problem details `errors` object:
+**The page**, `pages/projects-page/`, is a table, as every collection is ([A table]({{< relref "guides/frontend#a-table" >}}); mirrors `user-list-page`):
+- `page`, `size`, `sort` and `q` inputs, bound from the URL by `withComponentInputBinding`, and `injectTableQuery(...)` with the column-to-sort-field map and the default order. The projects API of step 6 only pages, so the map starts empty and the columns set `enableSorting: false`; once it sorts and searches ([Sort and search a list]({{< relref "cookbook#sort-and-search-a-list" >}})), map the columns (`{ name: 'name' }`) and add a `filterPlaceholder`;
+- an `rxResource` that loads `service.list(tableQuery.query())`, so the table reloads whenever the URL changes;
+- the columns: the name (a button that opens the rename dialog), and an `actions` column whose "…" menu has Rename and Delete;
+- `<app-data-table>` with pagination (`paginated`), which also shows the loading, error, empty and no-results states;
+- a "New project" button that calls the dialog's `openToCreate()`.
+
+**The dialog**, `components/project-form-dialog/`, creates and renames, and saves itself ([A dialog]({{< relref "guides/frontend#a-dialog" >}})): a Signal Form ([ADR 031]({{< relref "architecture-decisions/adr-031-signal-forms" >}})) with `required` and `maxLength` validators carrying their messages, `<app-field-errors>` under the input, and a `submit(form, action)` whose action returns `fieldErrorsFrom(error, { name: form.name })`, so a 400's field errors land under their field. Any other failure shows `problemMessage(error, 'Could not save the project. Try again.')`. On success it closes, emits the saved project, and the page shows a toast and reloads.
+
+**Delete** asks first in an alert dialog that names the project ("Delete Website redesign?"), then reloads the page. Use no inline scripts or event-handler attributes: the content security policy blocks them.
+
+**The routes**, in the feature's `projects.routes.ts`:
 
 ```ts
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  input,
-  numberAttribute,
-  signal,
-} from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
-import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { Project } from './projects-model';
-import { ProjectsService } from './projects-service';
+import type { Routes } from '@angular/router';
 
-const PAGE_SIZE = 10;
-
-/** `?page=` as a page number: a positive integer, or 1 when it's missing or anything else. */
-function toPage(value: unknown): number {
-  const page = numberAttribute(value, 1);
-  return Number.isInteger(page) && page >= 1 ? page : 1;
-}
-
-/** The signed-in user's own projects: list, create and delete. */
-@Component({
-  selector: 'app-projects-page',
-  imports: [ReactiveFormsModule, RouterLink],
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './projects-page.html',
-})
-export class ProjectsPage {
-  private readonly projectsService = inject(ProjectsService);
-  private readonly formBuilder = inject(FormBuilder);
-
-  readonly page = input(1, { transform: toPage });
-
-  /** The current page, loaded again whenever the page changes or `reload()` is called. */
-  protected readonly projects = rxResource({
-    params: () => ({ page: this.page() }),
-    stream: ({ params }) => this.projectsService.list(params.page, PAGE_SIZE),
-  });
-
-  protected readonly errorMessage = signal<string | null>(null);
-
-  readonly form = this.formBuilder.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-  });
-
-  create(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.errorMessage.set(null);
-    this.projectsService.create({ name: this.form.getRawValue().name.trim() }).subscribe({
-      next: () => {
-        this.projects.reload();
-        this.form.reset();
-      },
-      error: (error: HttpErrorResponse) =>
-        this.errorMessage.set(
-          // A 400 is problem details with an `errors` object keyed by field name.
-          error.status === 400
-            ? (error.error?.errors?.name?.[0] ?? 'Check the name and try again.')
-            : 'The project could not be created. Please try again later.',
-        ),
-    });
-  }
-
-  delete(project: Project): void {
-    this.errorMessage.set(null);
-    this.projectsService.delete(project.id).subscribe({
-      next: () => this.projects.reload(),
-      error: () => this.errorMessage.set(`Could not delete ${project.name}.`),
-    });
-  }
-}
+/** The signed-in user's projects (under the app layout, at /projects). */
+export const PROJECTS_ROUTES: Routes = [
+  {
+    path: '',
+    title: 'Projects',
+    loadComponent: () =>
+      import('./pages/projects-page/projects-page').then((m) => m.ProjectsPage),
+  },
+];
 ```
 
-**The template**, `projects-page.html`, follows `features/profile/profile-page.html`:
-- a form with a labelled input
-- an error tied to the input with `aria-describedby`
-- `role="alert"` on the error message
-- an `@for` list over `projects.value().items` (inside `@if (projects.hasValue())`) with an `@empty` row, and "Could not load your projects." when `projects.error()` is set
-- Previous/Next links (`[routerLink]="[]"` with `[queryParams]="{ page: page() + 1 }"`) and "Page x of y" when there is more than one page, as in `features/users/users-page.html`
-
-Use no inline scripts or event-handler attributes: the content security policy blocks them.
-
-**The route**, in `frontend/src/app/app.routes.ts`:
+`frontend/src/app/app.routes.ts` loads them among the `children` of the signed-in parent route (the one with `AppLayout`, whose `canActivateChild` is `authGuard`), so every page of the feature gets the top bar and is guarded:
 
 ```ts
 {
   path: 'projects',
-  canActivate: [authGuard],
-  loadComponent: () => import('./features/projects/projects-page').then((m) => m.ProjectsPage),
+  loadChildren: () =>
+    import('./features/projects/projects.routes').then((m) => m.PROJECTS_ROUTES),
 },
 ```
 
-For a page only some users may open, add `permissionGuard(Permission.X)` next to `authGuard`, as the `users` route does. Guards only decide what to show; the API enforces every rule itself.
+For a page only some users may open, add `canActivate: [permissionGuard(Permission.X)]` to its route, as `users.routes.ts` does. Guards only decide what to show; the API enforces every rule itself.
 
-**A link to it** on `features/home/home-page.html`: `<a routerLink="/projects">Projects</a>`, styled like its neighbours.
+**A link to it** in the top bar, `shared/components/app-header/app-header.html`: a ghost `hlmBtn` with `routerLink="/projects"` and `routerLinkActive`, before the Users link.
 
 ## 9. Tests
 
@@ -1041,7 +994,7 @@ public class ProjectGetById(CustomWebApplicationFactory<Program> factory)
   - a missing id (404)
   - for lists: paging, and that callers see only their own rows
 
-**Frontend specs** live next to their files: `projects-service.spec.ts` checks URLs, methods and bodies with `HttpTestingController`; `projects-page.spec.ts` checks the rendered list, the page from the URL (`fixture.componentRef.setInput('page', 2)`), creating a project, and showing a 400's field message. The list loads through `rxResource`, so run `TestBed.tick()` before expecting its request and `await fixture.whenStable()` after flushing it. Mirror `users-service.spec.ts` and `users-page.spec.ts`.
+**Frontend specs** live next to their files: `projects-service.spec.ts` checks URLs, methods and bodies with `HttpTestingController`; `projects-page.spec.ts` checks the rendered rows, the page from the URL (`fixture.componentRef.setInput('page', 2)`), creating a project through the dialog, and showing a 400's field message. The list loads through `rxResource`, so run `TestBed.tick()` before expecting its request and `await fixture.whenStable()` after flushing it. Dialogs and toasts render in overlays: find them in `document` with the helpers in `shared/testing`. Mirror `users-service.spec.ts` and `user-list-page.spec.ts`.
 
 Some tests need no changes:
 - The **architecture tests** check that the new endpoints live in a feature namespace under `AppTemplate.Web`, that the handlers live in UseCases, and that the names end in `Command` or `Query`.

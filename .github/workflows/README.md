@@ -30,7 +30,7 @@ Only Linux is tested. Projects made from the template ship as Linux containers a
 
 One Linux job, **`Frontend`**, on Node 24. Node 24 is needed because `package-lock.json` is npm 12's (`package.json`'s `packageManager`), and Node 22's npm 10 rejects it. The job:
 1. Installs with `npm ci`. The npm cache is keyed on `frontend/package-lock.json`.
-2. Regenerates the API types from `backend/openapi/v1.json` and fails if `src/app/core/api/api-types.ts` is stale.
+2. Regenerates the API types from `backend/openapi/v1.json` and fails if `src/app/core/types/api-types.ts` is stale.
 3. Checks the formatting (`npm run format:check`, prettier).
 4. Lints (`npm run lint`): eslint via `@angular-eslint`.
 5. Runs the tests (`npm run test`, Vitest, once).

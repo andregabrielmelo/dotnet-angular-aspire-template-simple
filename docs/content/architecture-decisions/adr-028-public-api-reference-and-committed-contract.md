@@ -19,7 +19,7 @@ Alternatives considered:
 
 ## Decision
 - **The document is committed** as `backend/openapi/v1.json`, written by `scripts/export-openapi.sh`, which starts the API with `--export-swagger-docs true` and needs no services.
-- **The frontend's types are generated from it** with openapi-typescript (`npm run api:generate`) into `src/app/core/api/api-types.ts`, also committed.
+- **The frontend's types are generated from it** with openapi-typescript (`npm run api:generate`) into `src/app/core/types/api-types.ts`, also committed.
 - **CI fails when either file is stale:** `Backend` exports the document and diffs it, and `Frontend` regenerates the types and diffs them.
 - **The reference is public in every environment:** the document at `/openapi/v1.json` and Scalar at `/scalar/v1`, both anonymous. Swagger UI stays Development only. Calls made from the reference still need a session or a bearer token.
 

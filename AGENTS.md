@@ -115,8 +115,10 @@ Dependencies point inward:
 ## 10. Frontend (`frontend/`)
 
 See [`.github/instructions/frontend.instructions.md`](.github/instructions/frontend.instructions.md). In short:
-- Standalone components in `core/` and `features/<feature>/`. Create `shared/` only when two features need the same component, pipe or utility.
+- Standalone components in `core/` (what the app runs on), `shared/` (what features reuse) and `features/<feature>/`, each folder by kind ([ADR 032](docs/content/architecture-decisions/adr-032-frontend-structure.md)). Features never import each other; `npm run lint` checks the structure.
 - HTTP calls live in feature services, not components.
+- UI from Spartan (`shared/ui`), colored only with the theme's tokens ([ADR 030](docs/content/architecture-decisions/adr-030-spartan-ui-and-theming.md)); collections are data tables, create and edit are dialogs, destructive actions are confirmed.
+- Forms are Signal Forms, never reactive forms; every error of a field shows under it, the API's 400 field errors included ([ADR 031](docs/content/architecture-decisions/adr-031-signal-forms.md)).
 - Guards are UX, not authorization.
 - The SPA must run under a strict CSP, sent by the production host: no inline scripts, inline event handlers or `eval`. New external origins go into the CSP directive, never `'unsafe-inline'` scripts (see `docs/content/best-practices.md`, Production deployment).
 - The session is an HttpOnly cookie the app never reads ([ADR 015](docs/content/architecture-decisions/adr-015-cookie-sessions-aspnetcore-identity.md)); `AuthService` only knows whether the API returns a profile. Never store a credential in `localStorage`, call `POST /auth/token` or add an `Authorization` header (bearer tokens are for non-browser clients, [ADR 018](docs/content/architecture-decisions/adr-018-bearer-tokens-for-non-browser-clients.md)), or turn off HttpClient's XSRF support: it sends the antiforgery token. After anything that changes who is signed in, fetch a new token (`fetchAntiforgeryToken()`).
@@ -156,7 +158,7 @@ npm run test
 
 Or run all of it, as CI does, with `dotnet scripts/BuildTestFormat.cs` from the repository root (`--backend`, `--frontend`, `--no-docker`); it also checks that the two generated API files are current, and prints a pass/fail summary.
 
-If you changed an endpoint, request or response, also run `scripts/export-openapi.sh` and `npm run api:generate`, and commit `backend/openapi/v1.json` and `frontend/src/app/core/api/api-types.ts`. CI fails when either is stale.
+If you changed an endpoint, request or response, also run `scripts/export-openapi.sh` and `npm run api:generate`, and commit `backend/openapi/v1.json` and `frontend/src/app/core/types/api-types.ts`. CI fails when either is stale.
 
 Then:
 - Read the diff for unrelated changes, secrets and generated artifacts.
