@@ -22,20 +22,16 @@ public class User(UserName name) : EntityBase<User, UserId>, IAggregateRoot, IHa
 
     public static User Create(UserName name) => new(name);
 
-    public User UpdateName(UserName newName)
+    public void UpdateName(UserName newName)
     {
         if (Name == newName)
         {
-            return this;
+            return;
         }
         Name = newName;
         this.RegisterDomainEvent(new UserNameUpdatedEvent(Id, newName));
-        return this;
     }
 
-    public User UpdatePhoneNumber(PhoneNumber newPhoneNumber)
-    {
+    public void UpdatePhoneNumber(PhoneNumber newPhoneNumber) =>
         PhoneNumber = Guard.Against.Null(newPhoneNumber);
-        return this;
-    }
 }
