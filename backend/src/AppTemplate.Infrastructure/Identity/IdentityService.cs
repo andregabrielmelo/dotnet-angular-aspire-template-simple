@@ -332,10 +332,7 @@ public sealed class IdentityService(
         return changed.ToApplicationResult();
     }
 
-    private async Task SendEmailConfirmationAsync(
-        ApplicationUser? account,
-        CancellationToken cancellationToken
-    )
+    private async Task SendEmailConfirmationAsync(ApplicationUser? account)
     {
         if (account is null || account.EmailConfirmed)
         {
