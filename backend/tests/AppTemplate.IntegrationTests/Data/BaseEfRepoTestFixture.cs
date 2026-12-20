@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using AppTemplate.Core.Interfaces;
 using AppTemplate.Infrastructure;
+using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace AppTemplate.IntegrationTests.Data;
 
@@ -26,13 +28,12 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
     public ServiceProvider Services { get; private set; } = null!;
 
-    public RecordingEmailSender Emails { get; } = new();
+    public RecordingEmailSender Emails => Services.GetRequiredService<RecordingEmailSender>();
 
     public async ValueTask InitializeAsync()
     {
         Services = await ServicesForAsync(
-            await PostgresTestDatabase.NewDatabaseConnectionStringAsync(),
-            Emails
+            await PostgresTestDatabase.NewDatabaseConnectionStringAsync()
         );
 
         using var scope = Services.CreateScope();
@@ -42,10 +43,7 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
     }
 
     /// <summary>The Infrastructure services on a database: one per instance of the app.</summary>
-    public static Task<ServiceProvider> ServicesForAsync(
-        string connectionString,
-        RecordingEmailSender emails
-    )
+    public static Task<ServiceProvider> ServicesForAsync(string connectionString)
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
         builder.Configuration["ConnectionStrings:apptemplate"] = connectionString;
@@ -54,10 +52,17 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
         var services = builder.Services;
         services.Replace(ServiceDescriptor.Scoped(_ => Substitute.For<IDomainEventDispatcher>()));
-        // What Web provides: the email sender, the web app's URL, the token settings, and the
-        // authentication services SignInManager is built with (it issues nothing here).
-        services.AddSingleton<IEmailSender>(emails);
+        // Emails are recorded, rendered by the real templates, instead of sent. What Web provides:
+        // the web app's URL, the token settings, and the authentication services SignInManager is
+        // built with (it issues nothing here).
+        services.AddSingleton<RecordingEmailSender>();
+        services.Replace(
+            ServiceDescriptor.Scoped<IEmailSender>(provider =>
+                provider.GetRequiredService<RecordingEmailSender>()
+            )
+        );
         services.Configure<WebAppSettings>(webApp => webApp.Url = ClientUrl);
+        services.Configure<MailserverConfiguration>(mail => mail.FromAddress = "noreply@app.test");
         services.Configure<JwtSettings>(jwt => jwt.SigningKey = JwtSigningKey);
         services.AddAuthentication();
         services.AddHttpContextAccessor();
@@ -118,20 +123,47 @@ public abstract class BaseEfRepoTestFixture(PostgresDatabaseFixture database)
     }
 }
 
-/// <summary>Records sent emails, so tests can follow the links in them.</summary>
-public sealed class RecordingEmailSender : IEmailSender
+/// <summary>
+/// Records sent emails instead of sending them, a templated one rendered first by the real
+/// <see cref="LiquidEmailRenderer"/>, so tests can read it and follow its links. <c>Body</c> is
+/// the plain-text part.
+/// </summary>
+public sealed class RecordingEmailSender(
+    LiquidEmailRenderer renderer,
+    IOptions<MailserverConfiguration> mailserverOptions
+) : IEmailSender
 {
-    public ConcurrentQueue<(string To, string Subject, string Body)> Sent { get; } = new();
+    private readonly LiquidEmailRenderer _renderer = renderer;
+    private readonly MailserverConfiguration _mailserver = mailserverOptions.Value;
+
+    public ConcurrentQueue<(string To, string Subject, string Body, string? Html)> Sent { get; } =
+        new();
+
+    public async Task SendAsync<TEmail>(TEmail email, CancellationToken cancellationToken)
+        where TEmail : IEmail
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        var rendered = await _renderer.RenderAsync(email);
+        await SendAsync(
+            email.To,
+            _mailserver.FromAddress,
+            rendered.Subject,
+            rendered.Text,
+            rendered.Html,
+            cancellationToken
+        );
+    }
 
     public Task SendAsync(
         string to,
         string from,
         string subject,
-        string body,
+        string textBody,
+        string? htmlBody,
         CancellationToken cancellationToken = default
     )
     {
-        Sent.Enqueue((to, subject, body));
+        Sent.Enqueue((to, subject, textBody, htmlBody));
         return Task.CompletedTask;
     }
 
@@ -139,7 +171,7 @@ public sealed class RecordingEmailSender : IEmailSender
     public Uri LastLinkTo(string to) =>
         new(
             Sent.Last(email => email.To == to)
-                .Body.Split(['\n', ' '])
+                .Body.Split(['\n', '\r', ' '])
                 .Single(word =>
                     word.StartsWith(PostgresDatabaseFixture.ClientUrl, StringComparison.Ordinal)
                 )

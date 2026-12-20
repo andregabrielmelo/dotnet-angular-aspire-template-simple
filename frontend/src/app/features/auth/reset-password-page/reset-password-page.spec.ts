@@ -7,14 +7,20 @@ import { ResetPasswordPage } from './reset-password-page';
 import { AccountService } from '../account-service';
 
 describe('ResetPasswordPage', () => {
-  function setup(resetPassword: ReturnType<typeof vi.fn>) {
+  afterEach(() => {
+    history.replaceState(null, '', '/');
+  });
+
+  function setup(
+    resetPassword: ReturnType<typeof vi.fn>,
+    fragment = 'email=ada%40example.com&code=abc',
+  ) {
+    history.replaceState(null, '', `/auth/reset-password#${fragment}`);
     TestBed.configureTestingModule({
       imports: [ResetPasswordPage],
       providers: [provideRouter([]), { provide: AccountService, useValue: { resetPassword } }],
     });
     const fixture = TestBed.createComponent(ResetPasswordPage);
-    fixture.componentRef.setInput('email', 'ada@example.com');
-    fixture.componentRef.setInput('code', 'abc');
     fixture.detectChanges();
     const page = fixture.componentInstance;
     const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -29,13 +35,28 @@ describe('ResetPasswordPage', () => {
   const badRequest = (errors: Record<string, string[]>) =>
     throwError(() => new HttpErrorResponse({ status: 400, error: { errors } }));
 
-  it('sets the new password with the link email and code', () => {
+  it('sets the new password with the email and code in the link fragment', () => {
     const { submit, text, resetPassword } = setup(vi.fn().mockReturnValue(of(undefined)));
 
     submit('a new passphrase');
 
     expect(resetPassword).toHaveBeenCalledWith('ada@example.com', 'abc', 'a new passphrase');
     expect(text()).toContain("you're signed out everywhere");
+  });
+
+  it('clears the fragment once it has read the link', () => {
+    setup(vi.fn());
+
+    expect(window.location.hash).toBe('');
+  });
+
+  it('treats a link without a code as invalid, without calling the API', () => {
+    const { submit, text, resetPassword } = setup(vi.fn(), 'email=ada%40example.com');
+
+    submit('a new passphrase');
+
+    expect(resetPassword).not.toHaveBeenCalled();
+    expect(text()).toContain('Send a new link');
   });
 
   it('offers a new link when the code is wrong or expired', () => {

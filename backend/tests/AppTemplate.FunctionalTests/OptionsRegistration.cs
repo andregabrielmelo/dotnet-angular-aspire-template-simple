@@ -4,6 +4,7 @@ using AppTemplate.Infrastructure.Email;
 using AppTemplate.Infrastructure.Identity;
 using AppTemplate.Web.Configurations;
 using AppTemplate.Web.Settings;
+using MailKit.Security;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
@@ -54,6 +55,8 @@ public class OptionsValidationAtStartup
 {
     [Theory]
     [InlineData("Mailserver:FromAddress", "", "FromAddress")]
+    [InlineData("Mailserver:Username", "resend", "Mailserver:Password")]
+    [InlineData("Mailserver:Password", "re_test", "Mailserver:Username")]
     [InlineData("WebApp:Url", "", "WebApp:Url")]
     [InlineData("WebApp:Url", "/relative", "WebApp:Url")]
     [InlineData("RateLimiting:AuthenticationPermitLimit", "0", "RateLimiting")]
@@ -88,6 +91,53 @@ public class OptionsValidationAtStartup
         );
 
         exception.Message.ShouldContain(named);
+    }
+
+    [Theory]
+    [InlineData(SecureSocketOptions.Auto)]
+    [InlineData(SecureSocketOptions.None)]
+    [InlineData(SecureSocketOptions.StartTlsWhenAvailable)]
+    public async Task FailsGivenALoginWithoutRequiredTls(SecureSocketOptions security)
+    {
+        // These fall back to plain text when the server (or anyone in between) offers no TLS.
+        using var provider = Register(
+            WithMailserver(security, login: true),
+            Environments.Production
+        );
+
+        var exception = await Should.ThrowAsync<OptionsValidationException>(() =>
+            ValidateAsync(provider)
+        );
+
+        exception.Message.ShouldContain("Mailserver:Security");
+    }
+
+    [Theory]
+    [InlineData(SecureSocketOptions.SslOnConnect)]
+    [InlineData(SecureSocketOptions.StartTls)]
+    public async Task PassesGivenALoginOverRequiredTls(SecureSocketOptions security)
+    {
+        using var provider = Register(
+            WithMailserver(security, login: true),
+            Environments.Production
+        );
+
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
+    }
+
+    [Theory]
+    [InlineData(SecureSocketOptions.Auto)]
+    [InlineData(SecureSocketOptions.None)]
+    [InlineData(SecureSocketOptions.StartTlsWhenAvailable)]
+    public async Task PassesGivenNoLoginOverAnySecurity(SecureSocketOptions security)
+    {
+        // Without a login no password travels, so any mode starts (Mailpit in Development).
+        using var provider = Register(
+            WithMailserver(security, login: false),
+            Environments.Production
+        );
+
+        await Should.NotThrowAsync(() => ValidateAsync(provider));
     }
 
     [Fact]
@@ -129,6 +179,24 @@ public class OptionsValidationAtStartup
         );
 
         exception.Message.ShouldContain("Authentication:Jwt:SigningKey");
+    }
+
+    /// <summary>Valid required settings, with SMTP secured by <paramref name="security"/>.</summary>
+    private static IConfiguration WithMailserver(SecureSocketOptions security, bool login)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Mailserver:FromAddress"] = "noreply@app.test",
+            ["Mailserver:Security"] = security.ToString(),
+            ["WebApp:Url"] = CustomWebApplicationFactory<Program>.ClientUrl,
+            ["Authentication:Jwt:SigningKey"] = CustomWebApplicationFactory<Program>.JwtSigningKey,
+        };
+        if (login)
+        {
+            settings["Mailserver:Username"] = "resend";
+            settings["Mailserver:Password"] = "re_test";
+        }
+        return new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
     }
 
     /// <summary>Validates the options the way <c>Host.StartAsync</c> does.</summary>

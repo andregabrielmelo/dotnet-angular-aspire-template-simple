@@ -100,14 +100,18 @@ else
 {
     // The SMTP server the API's emails (IEmailSender) go to, and their sender: the deployment's
     // values, as parameters (Parameters:mailserver-hostname, ... in configuration, or environment
-    // variables).
-    var mailserverHostname = builder.AddParameter("mailserver-hostname");
-    var mailserverPort = builder.AddParameter("mailserver-port");
-    var mailserverFromAddress = builder.AddParameter("mailserver-from-address");
-
-    api.WithEnvironment("Mailserver__Hostname", mailserverHostname)
-        .WithEnvironment("Mailserver__Port", mailserverPort)
-        .WithEnvironment("Mailserver__FromAddress", mailserverFromAddress);
+    // variables). With a login (a provider such as Resend: smtp.resend.com, 465, SslOnConnect,
+    // user name "resend", an API key as the password), Security must be SslOnConnect or StartTls,
+    // which the API checks at startup; without one, leave the user name and password empty.
+    api.WithEnvironment("Mailserver__Hostname", builder.AddParameter("mailserver-hostname"))
+        .WithEnvironment("Mailserver__Port", builder.AddParameter("mailserver-port"))
+        .WithEnvironment("Mailserver__FromAddress", builder.AddParameter("mailserver-from-address"))
+        .WithEnvironment("Mailserver__Security", builder.AddParameter("mailserver-security"))
+        .WithEnvironment("Mailserver__Username", builder.AddParameter("mailserver-username"))
+        .WithEnvironment(
+            "Mailserver__Password",
+            builder.AddParameter("mailserver-password", secret: true)
+        );
 }
 
 builder.Build().Run();

@@ -1,14 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { AccountService } from '../account-service';
+import { takeFragmentParams } from '../../../core/router/fragment-params';
 
 type Status = 'idle' | 'saving' | 'done' | 'invalid-link';
 
 /**
- * Opened from the reset email: sets a new password with the link's email and code. Every session
- * of the account ends, so the user signs in again with the new password.
+ * Opened from the reset email, `/auth/reset-password#email=…&code=…`: sets a new password with the
+ * email and code in the link's fragment, which never reaches a server's logs. They're read once,
+ * when the page opens, and the fragment is cleared. Every session of the account ends, so the user
+ * signs in again with the new password.
  */
 @Component({
   selector: 'app-reset-password-page',
@@ -20,9 +23,9 @@ export class ResetPasswordPage {
   private readonly account = inject(AccountService);
   private readonly formBuilder = inject(FormBuilder);
 
-  /** Query parameters of the emailed link. */
-  readonly email = input<string>();
-  readonly code = input<string>();
+  private readonly link = takeFragmentParams();
+  private readonly email = this.link.get('email');
+  private readonly code = this.link.get('code');
 
   readonly status = signal<Status>('idle');
   readonly passwordError = signal<string | null>(null);
@@ -33,8 +36,7 @@ export class ResetPasswordPage {
   });
 
   submit(): void {
-    const email = this.email();
-    const code = this.code();
+    const { email, code } = this;
     if (!email || !code) {
       this.status.set('invalid-link');
       return;

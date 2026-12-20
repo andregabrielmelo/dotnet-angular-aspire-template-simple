@@ -47,7 +47,7 @@ public class IdentityServiceEmailFlows(PostgresDatabaseFixture database)
 
     private Dictionary<string, string> LastLinkParams(EmailAddress email) =>
         QueryHelpers
-            .ParseQuery(Emails.LastLinkTo(email.Address).Query)
+            .ParseQuery(Emails.LastLinkTo(email.Address).Fragment.TrimStart('#'))
             .ToDictionary(part => part.Key, part => part.Value.ToString());
 
     [Fact]
